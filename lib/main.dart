@@ -12,6 +12,17 @@ const habits = [
   '体を動かした',
   '睡眠時間を確保した',
 ];
+const ages = ['未設定', '18〜29歳', '30〜64歳', '65〜74歳', '75歳以上'];
+String fiber(String sex, String age) {
+  final i = ages.indexOf(age);
+  if (i <= 0 || !['男性', '女性'].contains(sex)) return '豆やきのこにも食物繊維が含まれるよ。';
+  final grams = (sex == '男性' ? [0, 20, 22, 21, 20] : [0, 18, 18, 18, 17])[i];
+  return '$ageの$sexでは、食物繊維の目標量は1日$grams g以上だよ。';
+}
+
+Map<String, String> choices(RowData p) => p['items'] == null
+    ? {for (final h in habits) h: h}
+    : Map<String, String>.from(p['items']);
 const labels = ['ホーム', '習慣', '記録', '冒険', '設定'];
 const icons = [
   Icons.home_outlined,
@@ -145,6 +156,7 @@ class _Health extends State<Health> {
                 final x = num.tryParse(val);
                 if (x == null ||
                     !x.isFinite ||
+                    (field == 'height' && x < 50) ||
                     x < 0 ||
                     x > limit ||
                     (field == 'steps' && x is! int) ||
@@ -168,6 +180,111 @@ class _Health extends State<Health> {
       row[field] = num.parse(result);
     }
     await save(key, row);
+  }
+
+  int tipIndex = 0;
+  RowData get profile => widget.data['profile'] ?? <String, dynamic>{};
+  Future<void> editHabit([String? id]) async {
+    final list = choices(profile);
+    String value = list[id] ?? '';
+    String? error;
+    final result = await showDialog<String>(
+      context: nav.currentContext!,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          scrollable: true,
+          title: Text(id == null ? '習慣を追加' : '習慣を編集'),
+          content: TextFormField(
+            initialValue: value,
+            autofocus: true,
+            maxLength: 60,
+            decoration: InputDecoration(
+              hintText: '例　夕食後に歯を磨く',
+              errorText: error,
+            ),
+            onChanged: (s) => value = s.trim(),
+          ),
+          actions: [
+            if (id != null)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, ''),
+                child: const Text('一覧から外す'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('戻る'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (value.isEmpty ||
+                    list.entries.any((e) => e.key != id && e.value == value)) {
+                  update(() => error = '重複しない習慣名を入力してください');
+                  return;
+                }
+                Navigator.pop(ctx, value);
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result.isEmpty) {
+      list.remove(id);
+    } else {
+      list[id ?? 'habit_${DateTime.now().microsecondsSinceEpoch}'] = result;
+    }
+    await save('profile', {...profile, 'items': list});
+  }
+
+  Widget select(String label, String key, List<String> options) => ListTile(
+    title: Text(label),
+    trailing: DropdownButton<String>(
+      value: profile[key] ?? options.first,
+      items: [
+        for (final v in options) DropdownMenuItem(value: v, child: Text(v)),
+      ],
+      onChanged: busy ? null : (v) => save('profile', {...profile, key: v}),
+    ),
+  );
+  Widget tips() {
+    final height = profile['height'];
+    final days =
+        widget.data.keys
+            .where(
+              (d) =>
+                  d != 'profile' &&
+                  d.compareTo(day) <= 0 &&
+                  widget.data[d]?['weight'] != null,
+            )
+            .toList()
+          ..sort();
+    final w = days.isEmpty
+        ? profile['initial']
+        : widget.data[days.last]?['weight'];
+    final start = profile['initial'];
+    final messages = [
+      if (w != null && height != null)
+        '成人の体格の目安、BMIは${(w * 10000 / height / height).toStringAsFixed(1)}。身長と${days.isEmpty ? '開始時' : '直近'}の体重から計算したよ。体脂肪率とは別の指標だよ。',
+      if (start != null && days.isNotEmpty)
+        '開始時からの変化は${w > start ? '+' : ''}${(w - start).toStringAsFixed(1)} kg。グラフで数日分の流れを見てみよう。',
+      '${fiber(profile['sex'] ?? '', profile['age'] ?? '')} 次の食事で、みそ汁にきのこを足してみるのはどう？',
+      '座りっぱなしが続いたら、次の休憩で少し体を動かしてみよう。無理のない範囲でね。',
+      '「習慣」の鉛筆ボタンで、自分が続けたいことに書き換えられるよ。',
+    ];
+    return panel([
+      ListTile(
+        leading: const Icon(Icons.pets, color: green),
+        title: const Text('茶々からひとこと'),
+        subtitle: Text(messages[tipIndex % messages.length]),
+        trailing: IconButton(
+          tooltip: '次のヒント',
+          icon: const Icon(Icons.arrow_forward_ios, size: 17),
+          onPressed: () => setState(() => tipIndex++),
+        ),
+      ),
+    ]);
   }
 
   Widget metric(
@@ -202,7 +319,8 @@ class _Health extends State<Health> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final row = data[day] ?? <String, dynamic>{};
-    final done = habits.where((h) => row[h] == true).length;
+    final items = choices(profile);
+    final done = items.keys.where((h) => row[h] == true).length;
     final total = points(data);
     final goal = data['profile']?['goal'];
     final weight = row['weight'];
@@ -266,43 +384,58 @@ class _Health extends State<Health> {
         ),
     ]);
     final checks = panel([
+      if (tab == 1 && profile['items'] == null)
+        const Text('最初の習慣は例です。鉛筆を押すと、好きな内容に変更したり、一覧から外したりできます。'),
       ListTile(
         leading: SizedBox.square(
-          dimension: 32,
+          dimension: 30,
           child: CircularProgressIndicator(
-            value: done / habits.length,
+            value: items.isEmpty ? 0 : done / items.length,
             color: green,
             backgroundColor: const Color(0xffdeefe1),
           ),
         ),
         title: Text(
-          '今日の習慣  $done / 6',
+          '今日の習慣  $done / ${items.length}',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         trailing: tab == 0
             ? TextButton(
                 onPressed: () => setState(() => tab = 1),
-                child: const Text('すべて見る'),
+                child: const Text('編集・一覧'),
               )
             : null,
       ),
-      for (final h in habits.take(tab == 0 ? 3 : 6))
+      if (tab == 1)
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Text('最初の習慣は記入例です。鉛筆で名前を変更したり、一覧から外したりできます。達成済みのスタンプは残ります。'),
+        ),
+      for (final e in items.entries.take(tab == 0 ? 3 : items.length))
         CheckboxListTile(
-          secondary: Icon(
-            [
-              Icons.bedtime_outlined,
-              Icons.local_bar_outlined,
-              Icons.restaurant,
-              Icons.water_drop_outlined,
-              Icons.directions_walk,
-              Icons.hotel,
-            ][habits.indexOf(h)],
-            color: green,
-          ),
-          title: Text(h, style: const TextStyle(fontSize: 14)),
+          secondary: tab == 1
+              ? IconButton(
+                  tooltip: '習慣を編集',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: busy ? null : () => editHabit(e.key),
+                )
+              : const Icon(Icons.checklist, color: green),
+          title: Text(e.value, style: const TextStyle(fontSize: 14)),
           checkboxShape: const CircleBorder(),
-          value: row[h] == true,
-          onChanged: busy ? null : (v) => save(day, {...row, h: v}),
+          value: row[e.key] == true,
+          onChanged: busy
+              ? null
+              : (v) => save(day, {
+                  ...row,
+                  e.key: v,
+                  'targets': items.keys.toList(),
+                }),
+        ),
+      if (tab == 1 || items.isEmpty)
+        TextButton.icon(
+          onPressed: busy ? null : () => editHabit(),
+          icon: const Icon(Icons.add),
+          label: const Text('習慣を追加'),
         ),
     ]);
     final lake = Lake(
@@ -423,7 +556,14 @@ class _Health extends State<Health> {
       ],
     );
     final pages = <List<Widget>>[
-      [lake, const SizedBox(height: 12), metrics, chart, checks],
+      [
+        lake,
+        const SizedBox(height: 12),
+        metrics,
+        if (profile["mute"] != true) tips(),
+        chart,
+        checks,
+      ],
       [checks, Lake(style: style, done: done)],
       [
         chart,
@@ -433,9 +573,12 @@ class _Health extends State<Health> {
             Builder(
               builder: (_) {
                 final r = data[d] ?? {};
-                final n = habits.where((h) => r[h] == true).length;
+                final target = d == day
+                    ? items.keys
+                    : (r['targets'] as List?)?.cast<String>() ?? habits;
+                final n = target.where((h) => r[h] == true).length;
                 return ExpansionTile(
-                  title: Text('${d.substring(5)}   習慣 $n / 6'),
+                  title: Text('${d.substring(5)}   習慣 $n / ${target.length}'),
                   subtitle: Text(
                     r['weight'] == null ? '体重未記録' : "${r['weight']} kg",
                   ),
@@ -489,7 +632,39 @@ class _Health extends State<Health> {
         const Text('どの習慣も1日1個。チェックを外すとスタンプも戻ります。'),
       ],
       [
-        panel([metric('profile', 'goal', '目標体重', 'kg', 999)]),
+        const Text(
+          'プロフィール（任意）',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+        ),
+        const Text('身長と体重でBMIを、性別と年齢区分で食物繊維の目安を表示します。空欄のままでも使えます。'),
+        panel([
+          metric('profile', 'height', '身長', 'cm', 270),
+          metric('profile', 'initial', '開始時の体重', 'kg', 999),
+          select('性別', 'sex', ['未設定', '男性', '女性']),
+          select('年齢区分', 'age', ages),
+        ]),
+        panel([
+          SwitchListTile(
+            title: const Text('アドバイスをミュート'),
+            subtitle: const Text('茶々の動きはそのまま、ヒントだけ非表示にします。'),
+            value: profile['mute'] == true,
+            onChanged: busy
+                ? null
+                : (v) => save('profile', {...profile, 'mute': v}),
+          ),
+          const ExpansionTile(
+            title: Text('ヒントの出典と使い方'),
+            children: [
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  '成人向けの一般情報です。性別と年齢区分は食物繊維の参考値に使います。妊娠・授乳中や食事・運動の制限がある場合は個別の指示を優先してください。\n厚生労働省「日本人の食事摂取基準（2025年版）」食物繊維、「健康づくりのための身体活動・運動ガイド2023」、e-ヘルスネット「BMI」',
+                ),
+              ),
+            ],
+          ),
+        ]),
+
         const Text(
           '歩数と睡眠は手入力です。睡眠は7時間30分なら7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
         ),

@@ -203,7 +203,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                 ),
                                               ),
                                             ),
-                                            if (widget.style > 0)
+                                            if (widget.style > 0 && f != 9)
                                               Align(
                                                 alignment: tags[f],
                                                 child: Icon(

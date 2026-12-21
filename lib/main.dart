@@ -1,3 +1,4 @@
+import 'lake.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -72,6 +73,7 @@ class _Health extends State<Health> {
   final nav = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
   int tab = 0;
+  int range = 7;
   bool busy = false;
   String day = date(DateTime.now());
   late final Timer timer;
@@ -209,96 +211,264 @@ class _Health extends State<Health> {
       7,
       (i) => date(DateTime(now.year, now.month, now.day - i)),
     );
+    final style = (data['profile']?['tag'] as int?) ?? 0;
+    final dates = List.generate(
+      range,
+      (i) => date(DateTime(now.year, now.month, now.day - range + 1 + i)),
+    );
+    final vals = dates
+        .map((d) => (data[d]?['weight'] as num?)?.toDouble())
+        .toList();
+    final chart = panel([
+      ListTile(
+        title: const Text(
+          '体重の推移',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        trailing: DropdownButton<int>(
+          value: range,
+          underline: const SizedBox(),
+          items: [
+            for (final n in [7, 30])
+              DropdownMenuItem(value: n, child: Text('過去$n日間')),
+          ],
+          onChanged: (v) => setState(() => range = v!),
+        ),
+      ),
+      if (vals.every((v) => v == null))
+        const Padding(
+          padding: EdgeInsets.only(bottom: 20),
+          child: Text('体重を記録するとここに表示されます'),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 16, 12),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 84,
+                width: double.infinity,
+                child: CustomPaint(painter: Trend(vals)),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(left: 34),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final i in [0, range ~/ 2, range - 1])
+                      Text(dates[i].substring(5).replaceAll('-', '/')),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+    ]);
     final checks = panel([
-      for (final h in habits)
+      ListTile(
+        leading: SizedBox.square(
+          dimension: 32,
+          child: CircularProgressIndicator(
+            value: done / habits.length,
+            color: green,
+            backgroundColor: const Color(0xffdeefe1),
+          ),
+        ),
+        title: Text(
+          '今日の習慣  $done / 6',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        trailing: tab == 0
+            ? TextButton(
+                onPressed: () => setState(() => tab = 1),
+                child: const Text('すべて見る'),
+              )
+            : null,
+      ),
+      for (final h in habits.take(tab == 0 ? 3 : 6))
         CheckboxListTile(
-          title: Text(h),
+          secondary: Icon(
+            [
+              Icons.bedtime_outlined,
+              Icons.local_bar_outlined,
+              Icons.restaurant,
+              Icons.water_drop_outlined,
+              Icons.directions_walk,
+              Icons.hotel,
+            ][habits.indexOf(h)],
+            color: green,
+          ),
+          title: Text(h, style: const TextStyle(fontSize: 14)),
+          checkboxShape: const CircleBorder(),
           value: row[h] == true,
           onChanged: busy ? null : (v) => save(day, {...row, h: v}),
         ),
     ]);
-    final metrics = panel([
-      metric(day, 'weight', '体重', 'kg', 999),
-      metric(day, 'sleep', '睡眠', '時間', 24),
-      metric(day, 'steps', '歩数', '歩', 999999),
-    ]);
-    final header = Container(
-      padding: const EdgeInsets.all(18),
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xff155c49),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: DefaultTextStyle(
-        style: const TextStyle(color: Colors.white, fontSize: 15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$day   今日の習慣'),
-            Text(
-              '$done / ${habits.length}',
-              style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
-            ),
-            LinearProgressIndicator(
-              value: done / habits.length,
-              color: const Color(0xffffc973),
-              backgroundColor: Colors.white24,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              goal == null
-                  ? '設定から目標体重を登録できます'
-                  : '目標 $goal kg  ${weight == null ? "" : "目標との差 ${(weight - goal).abs().toStringAsFixed(1)} kg"}',
-            ),
-          ],
-        ),
-      ),
-    );
-    final buddy = panel([
-      ListTile(
-        contentPadding: const EdgeInsets.all(10),
-        leading: SizedBox.square(
-          dimension: 56,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topLeft,
-              maxWidth: 168,
-              maxHeight: 168,
-              child: Image.asset('assets/chacha.webp', width: 168, height: 168),
+    final lake = Lake(
+      style: style,
+      done: done,
+      stats: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '今日の体重',
+            style: TextStyle(
+              color: green,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
             ),
           ),
-        ),
-        title: const Text('茶々からひとこと'),
-        subtitle: Text(done == 0 ? 'できたことから記録しよう。' : '今日は$done個できたね。おつかれさま！'),
+          FittedBox(
+            child: Text(
+              weight == null ? '― kg' : '$weight kg',
+              style: const TextStyle(
+                fontSize: 36,
+                color: green,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () => input('profile', 'goal', '目標体重', 'kg', 999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Text(goal == null ? '＋ 目標を設定' : '目標 $goal kg'),
+            ),
+          ),
+          if (goal != null && weight != null)
+            Text('差 ${(weight - goal).abs().toStringAsFixed(1)} kg'),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: green,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onPressed: busy
+                ? null
+                : () => input(day, 'weight', '体重', 'kg', 999),
+            child: Text(weight == null ? '＋ 記録する' : '記録を編集'),
+          ),
+        ],
       ),
-    ]);
+    );
+    Widget tile(
+      String field,
+      String label,
+      String unit,
+      num limit,
+      IconData icon,
+      Color color,
+    ) {
+      final x = row[field];
+      final mins = x == null ? 0 : (x * 60).round();
+      return Expanded(
+        child: panel([
+          InkWell(
+            onTap: busy ? null : () => input(day, field, label, unit, limit),
+            child: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Row(
+                children: [
+                  Icon(icon, color: color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label),
+                        FittedBox(
+                          child: Text(
+                            x == null
+                                ? '＋ 入力'
+                                : field == 'sleep'
+                                ? '${mins ~/ 60}時間${mins % 60}分'
+                                : '$x 歩',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: green,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      );
+    }
+
+    final metrics = Row(
+      children: [
+        tile(
+          'sleep',
+          '睡眠',
+          '時間',
+          24,
+          Icons.nightlight_round,
+          const Color(0xff8485dc),
+        ),
+        const SizedBox(width: 10),
+        tile(
+          'steps',
+          '歩数',
+          '歩',
+          999999,
+          Icons.directions_walk,
+          const Color(0xffe88840),
+        ),
+      ],
+    );
     final pages = <List<Widget>>[
-      [header, metrics, buddy, checks],
-      [header, checks],
+      [lake, const SizedBox(height: 12), metrics, chart, checks],
+      [checks, Lake(style: style, done: done)],
       [
-        const Text('直近7日間  ・  習慣と体重'),
-        const SizedBox(height: 12),
+        chart,
+        const Text('直近7日間 ・ 日付を選んで修正'),
         panel([
           for (final d in week)
             Builder(
               builder: (_) {
                 final r = data[d] ?? {};
                 final n = habits.where((h) => r[h] == true).length;
-                return ListTile(
-                  title: Text('${d.substring(5)}    $n / ${habits.length}'),
-                  subtitle: LinearProgressIndicator(value: n / habits.length),
-                  trailing: Text(
-                    r['weight'] == null ? '未記録' : "${r['weight']} kg",
+                return ExpansionTile(
+                  title: Text('${d.substring(5)}   習慣 $n / 6'),
+                  subtitle: Text(
+                    r['weight'] == null ? '体重未記録' : "${r['weight']} kg",
                   ),
+                  children: [
+                    metric(d, 'weight', '体重', 'kg', 999),
+                    metric(d, 'sleep', '睡眠', '時間', 24),
+                    metric(d, 'steps', '歩数', '歩', 999999),
+                  ],
                 );
               },
             ),
         ]),
       ],
       [
-        buddy,
+        Lake(style: style, done: done),
+        const SizedBox(height: 12),
+        const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),
+        const SizedBox(height: 12),
+        const Text('首輪の飾り  ・  無料'),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (int i = 0; i < 3; i++)
+              ChoiceChip(
+                label: Text(['なし', 'お花', '星'][i]),
+                selected: style == i,
+                onSelected: busy
+                    ? null
+                    : (_) => save('profile', {...?data['profile'], 'tag': i}),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
         Text('習慣スタンプ  $total 個'),
         const SizedBox(height: 14),
         panel([
@@ -335,7 +505,25 @@ class _Health extends State<Health> {
       ),
       home: Builder(
         builder: (ctx) => Scaffold(
-          appBar: AppBar(title: Text(tab == 0 ? 'Chacha Health' : labels[tab])),
+          appBar: AppBar(
+            title: FittedBox(
+              child: Text(
+                tab == 0 ? 'Chacha Health' : labels[tab],
+                style: const TextStyle(
+                  color: green,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Text(
+                  '${now.month}月${now.day}日（${'月火水木金土日'[now.weekday - 1]}）',
+                ),
+              ),
+            ],
+          ),
           body: ListView(
             key: ValueKey(tab),
             padding: const EdgeInsets.all(16),

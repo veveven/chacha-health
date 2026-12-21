@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 void main() {
   testWidgets('記録・習慣・スタンプ', (tester) async {
     final data = <String, RowData>{};
-    await tester.pumpWidget(Health(data, (key, row) async {}));
-    await tester.tap(find.text('体重'));
+    await tester.pumpWidget(
+      TickerMode(enabled: false, child: Health(data, (key, row) async {})),
+    );
+    await tester.tap(find.text('＋ 記録する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '61.5');
     await tester.tap(find.text('保存'));

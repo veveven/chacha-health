@@ -2,7 +2,7 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/health]
+    branches: [main, feature/lake]
     paths: ['lib/**', 'test/**', 'android/**', 'assets/**', 'pubspec.*', '.github/workflows/android.yml']
 permissions:
   contents: read

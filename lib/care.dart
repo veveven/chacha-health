@@ -5,8 +5,8 @@ class Care {
   final Data v;
   static const hour=3600000;
   Care(Data profile, DateTime now): v=Map<String,dynamic>.from(profile['care']??{}) {
-    final end=now.millisecondsSinceEpoch;
-    int cursor=v['tick']??end;
+    final end=now.millisecondsSinceEpoch~/60000*60000;
+    int cursor=min<int>(v['tick']??end,end);
     // Ignore long periods beyond the point of saturation.
     cursor=max(cursor,end-72*hour);
     while(cursor+60000<=end){

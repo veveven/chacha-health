@@ -82,7 +82,21 @@ class Health extends StatefulWidget {
   State<Health> createState() => _Health();
 }
 
-class _Health extends State<Health> {
+class _Health extends State<Health> with WidgetsBindingObserver {
+  void syncClock(){
+    if(busy||watching||!mounted)return;
+    final now=DateTime.now();
+    final d=date(now);
+    if(d!=day||now.millisecondsSinceEpoch~/60000!=pet.n('tick')~/60000){
+      setState((){day=d;refreshPet();});
+      keepPet();
+    }
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.resumed)syncClock();
+  }
+
   final nav = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
   late Care pet;
@@ -97,7 +111,7 @@ class _Health extends State<Health> {
   Future<void> act(String key) async {
     if(busy||watching)return;
     pet.act(key,DateTime.now());
-    pet.recovery(widget.data,day,petIds);
+    progress=pet.recovery(widget.data,day,petIds);
     await keepPet();
   }
   Future<void> checkHabit(String id,bool? value) async{
@@ -159,18 +173,13 @@ class _Health extends State<Health> {
     super.initState();
     refreshPet();
     WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&!busy)keepPet();});
-    timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      final d = date(DateTime.now());
-      if(busy||watching)return;
-      if(d!=day||DateTime.now().millisecondsSinceEpoch-pet.n('tick')>=60000){
-        setState((){day=d;refreshPet();});
-        keepPet();
-      }
-    });
+    WidgetsBinding.instance.addObserver(this);
+    timer = Timer.periodic(const Duration(seconds: 5), (_) => syncClock());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     timer.cancel();
     super.dispose();
   }

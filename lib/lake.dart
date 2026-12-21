@@ -195,7 +195,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                 ),
                                 if(widget.bed && f==9)
                                   Align(alignment:const Alignment(0,.8),child:FractionallySizedBox(
-                                    widthFactor:wide?.55:.93,heightFactor:.32,
+                                    widthFactor:wide ? 0.55 : 0.93,heightFactor:.32,
                                     child:DecoratedBox(decoration:BoxDecoration(
                                       color:const Color(0xffffe5ba),
                                       border:Border.all(color:const Color(0xffb8734f),width:7),

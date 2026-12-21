@@ -25,7 +25,9 @@ jobs:
         run: |
           flutter create --no-pub --platforms android --org com.veveven --project-name chacha_health "$RUNNER_TEMP/chacha_health"
           cp -r "$RUNNER_TEMP/chacha_health/android" .
-          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health 02"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/applicationId = /s/chacha_health"/chacha_health.preview02"/' android/app/build.gradle.kts
+          grep -F 'applicationId = "com.veveven.chacha_health.preview02"' android/app/build.gradle.kts
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

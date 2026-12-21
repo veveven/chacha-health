@@ -9,3 +9,5 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 試用専用。Flutter のテンプレートのデバッグ署名を使うため、別の実行で作成した APK は上書きできないことがある。削除時にデータが消えるので本番の健康記録には使用しない。配布前に継続利用できる署名、機種変更、データ削除機能を整備する。
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
+
+0.2 のアプリ ID は com.veveven.chacha_health.preview02 です。初版とは別にインストールされ、記録は引き継がれません。初版を削除する必要はありません。

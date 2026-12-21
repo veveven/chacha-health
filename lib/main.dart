@@ -384,6 +384,8 @@ class _Health extends State<Health> {
         ),
     ]);
     final checks = panel([
+      if (tab == 1 && profile['items'] == null)
+        const Text('最初の習慣は例です。鉛筆を押すと、好きな内容に変更したり、一覧から外したりできます。'),
       ListTile(
         leading: SizedBox.square(
           dimension: 30,
@@ -634,7 +636,7 @@ class _Health extends State<Health> {
           'プロフィール（任意）',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
-        const Text('開始時の体重は比較用です。毎日の記録はホームから入力できます。'),
+        const Text('身長と体重でBMIを、性別と年齢区分で食物繊維の目安を表示します。空欄のままでも使えます。'),
         panel([
           metric('profile', 'height', '身長', 'cm', 270),
           metric('profile', 'initial', '開始時の体重', 'kg', 999),

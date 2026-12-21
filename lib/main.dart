@@ -1,3 +1,5 @@
+import 'care.dart';
+import 'ads.dart';
 import 'lake.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -83,6 +85,70 @@ class Health extends StatefulWidget {
 class _Health extends State<Health> {
   final nav = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
+  late Care pet;
+  Iterable<String> get petIds=>pet.locked&&choices(profile).isEmpty?habits:choices(profile).keys;
+  int progress=0;
+  bool watching=false;
+  void refreshPet(){
+    pet=Care(profile,DateTime.now());
+    progress=pet.recovery(widget.data,day,petIds);
+  }
+  Future<void> keepPet()=>save('profile',{...profile,'care':pet.v});
+  Future<void> act(String key) async {
+    if(busy||watching)return;
+    pet.act(key,DateTime.now());
+    pet.recovery(widget.data,day,petIds);
+    await keepPet();
+  }
+  Future<void> checkHabit(String id,bool? value) async{
+    if(busy)return;
+    final row=widget.data[day]??{};
+    await save(day,{...row,id:value,'targets':petIds.toList()});
+    if(!mounted||!pet.locked)return;
+    setState(()=>progress=pet.recovery(widget.data,day,petIds));
+    if(!pet.locked)await keepPet();
+  }
+  Future<void> earn(String key)async{
+    if(busy||watching)return;
+    setState(()=>watching=true);
+    bool ok=false;
+    try{ok=await watch();}catch(_){}
+    if(!mounted)return;
+    setState(()=>watching=false);
+    if(ok){
+      pet.reward(key);
+      await keepPet();
+    }else{
+      messenger.currentState?.showSnackBar(const SnackBar(content:Text('広告を読み込めないか、視聴が完了しませんでした。')));
+    }
+  }
+  Widget carePanel(){
+    final sleeping=pet.asleep(DateTime.now());
+    Widget button(String title,String key,IconData icon)=>TextButton.icon(
+      icon:Icon(icon,size:18),label:Text(title),
+      onPressed:busy||watching||(sleeping&&key!='clean')?null:()=>act(key),
+    );
+    return panel([
+      ListTile(leading:const Icon(Icons.pets,color:green),
+        title:Text(pet.line(DateTime.now())),
+        subtitle:pet.dirty?const Text('室内トイレのお掃除が必要です'):null),
+      Wrap(alignment:WrapAlignment.center,children:[
+        button('散歩','walk',Icons.directions_walk),
+        button('ごはん','food',Icons.rice_bowl),
+        if(pet.dirty)button('掃除','clean',Icons.cleaning_services),
+        if(pet.n('jerky')>0)button('ジャーキー ×${pet.n("jerky")}','jerky',Icons.restaurant),
+        if(pet.n('bone')>0)button('鹿の骨 ×${pet.n("bone")}','bone',Icons.restaurant),
+      ]),
+      ExpansionTile(title:const Text('おやつとベッド'),subtitle:Text(watching?'広告を読み込み中…':'テスト広告を見て受け取る'),
+        children:[
+          for(final e in {'jerky':'ジャーキー','bone':'鹿の骨', 'bed':'スタンダードベッド'}.entries)
+            ListTile(title:Text(e.value),
+              subtitle:Text(e.key=='bed'&&pet.bed?'入手済み・就寝時に使用':e.key=='bone'?'視聴 ${pet.n("half")} / 2 回で1個':'広告1回で入手'),
+              trailing:e.key=='bed'&&pet.bed?const Icon(Icons.check_circle,color:green):
+                TextButton(onPressed:busy||watching?null:()=>earn(e.key),child:const Text('広告を見る'))),
+        ]),
+    ]);
+  }
   int tab = 0;
   int range = 7;
   bool busy = false;
@@ -91,9 +157,15 @@ class _Health extends State<Health> {
   @override
   void initState() {
     super.initState();
+    refreshPet();
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&!busy)keepPet();});
     timer = Timer.periodic(const Duration(seconds: 5), (_) {
       final d = date(DateTime.now());
-      if (d != day) setState(() => day = d);
+      if(busy||watching)return;
+      if(d!=day||DateTime.now().millisecondsSinceEpoch-pet.n('tick')>=60000){
+        setState((){day=d;refreshPet();});
+        keepPet();
+      }
     });
   }
 
@@ -229,7 +301,7 @@ class _Health extends State<Health> {
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (result == null || !mounted || pet.locked) return;
     if (result.isEmpty) {
       list.remove(id);
     } else {
@@ -320,6 +392,7 @@ class _Health extends State<Health> {
     final data = widget.data;
     final row = data[day] ?? <String, dynamic>{};
     final items = choices(profile);
+    if(pet.locked&&items.isEmpty)items.addAll(choices({}));
     final done = items.keys.where((h) => row[h] == true).length;
     final total = points(data);
     final goal = data['profile']?['goal'];
@@ -384,7 +457,11 @@ class _Health extends State<Health> {
         ),
     ]);
     final checks = panel([
-      if (tab == 1 && profile['items'] == null)
+      if(pet.locked)ListTile(
+        title:const Text('茶々と仲直りしよう'),
+        subtitle:Text('習慣をあと${6-progress}個達成すると編集できます。翌日にも引き継げます。'),
+      ),
+      if (!pet.locked && tab == 1 && profile['items'] == null)
         const Text('最初の習慣は例です。鉛筆を押すと、好きな内容に変更したり、一覧から外したりできます。'),
       ListTile(
         leading: SizedBox.square(
@@ -413,7 +490,7 @@ class _Health extends State<Health> {
         ),
       for (final e in items.entries.take(tab == 0 ? 3 : items.length))
         CheckboxListTile(
-          secondary: tab == 1
+          secondary: tab == 1 && !pet.locked
               ? IconButton(
                   tooltip: '習慣を編集',
                   icon: const Icon(Icons.edit_outlined),
@@ -425,20 +502,16 @@ class _Health extends State<Health> {
           value: row[e.key] == true,
           onChanged: busy
               ? null
-              : (v) => save(day, {
-                  ...row,
-                  e.key: v,
-                  'targets': items.keys.toList(),
-                }),
+              : (v) => checkHabit(e.key,v),
         ),
-      if (tab == 1 || items.isEmpty)
+      if (!pet.locked && (tab == 1 || items.isEmpty))
         TextButton.icon(
           onPressed: busy ? null : () => editHabit(),
           icon: const Icon(Icons.add),
           label: const Text('習慣を追加'),
         ),
     ]);
-    final lake = Lake(
+    final lake = Lake(sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
       style: style,
       done: done,
       stats: Column(
@@ -559,12 +632,13 @@ class _Health extends State<Health> {
       [
         lake,
         const SizedBox(height: 12),
+        carePanel(),
         metrics,
         if (profile["mute"] != true) tips(),
         chart,
         checks,
       ],
-      [checks, Lake(style: style, done: done)],
+      [checks, Lake(sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
       [
         chart,
         const Text('直近7日間 ・ 日付を選んで修正'),
@@ -593,7 +667,7 @@ class _Health extends State<Health> {
         ]),
       ],
       [
-        Lake(style: style, done: done),
+        Lake(sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
         const SizedBox(height: 12),
         const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),
         const SizedBox(height: 12),
@@ -717,3 +791,4 @@ class _Health extends State<Health> {
     );
   }
 }
+

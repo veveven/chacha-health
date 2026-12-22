@@ -110,6 +110,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       final dates=enable?[today]:steps.dates(today,recent);
       result=await stepChannel.invokeMethod<Object>('read',{'dates':dates});
       if(!mounted||busy||watching||today!=day||today!=date(DateTime.now()))return;
+      if(!enable&&!steps.enabled)return;
       if(result is! Map){
         await stepProblem(result?.toString());
         return;
@@ -117,7 +118,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       final totals=Map<String,dynamic>.from(profile['stepData']??{});
       for(final d in dates){
         final count=result[d];
-        if(count is int && count>=0)totals[d]=count;
+        if(count is int && count>=0){
+          totals[d]=count;
+        }else{
+          totals.remove(d);
+        }
       }
       final next=<String,dynamic>{...profile,'stepAuto':true,'stepData':totals,
         if(enable)'stepStart':today};
@@ -195,7 +200,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         title:Text('目標 ${steps.goal} 歩　${value==null?"—":"${(100*ratio).round()}%"}'),
         subtitle:Text(steps.enabled?
           (stepNote??'ヘルスコネクト ${checked??""}　絆 ${steps.bond} 個'):
-          '手入力 ・ 設定から自動取得をオンにできます'),
+          (stepNote??(widget.data[day]?['steps']==null&&steps.read(day)!=null?'保存済みの歩数 ・ 自動取得オフ':'手入力 ・ 設定から自動取得をオンにできます'))),
         trailing:IconButton(tooltip:steps.enabled?'歩数を更新':'歩数の設定',
           onPressed:busy||syncing?null:()=>steps.enabled?syncSteps(recent:true):setState(()=>tab=4),
           icon:Icon(steps.enabled?Icons.refresh:Icons.settings_outlined))),
@@ -209,10 +214,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final now=DateTime.now();
     final d=date(now);
     if(d!=day||now.millisecondsSinceEpoch~/60000!=pet.n('tick')~/60000){
+      final dayChanged=d!=day;
       final before=life.gone;
       setState((){day=d;refreshPet();if(!before&&life.gone)tab=0;});
       await keepPet();
-      await syncSteps(recent:resume);
+      await syncSteps(recent:resume||dayChanged);
     }else if(resume){
       await syncSteps(recent:true);
     }
@@ -941,6 +947,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         const Text('どの習慣も1日1個。チェックを外すとスタンプも戻ります。'),
       ],
       [
+        stepSettings(),
         const Text(
           'プロフィール（任意）',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
@@ -974,7 +981,6 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ),
         ]),
 
-        stepSettings(),
         modesPanel(),
         const Text(
           '睡眠は手入力です。睡眠は7時間30分なら7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',

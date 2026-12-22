@@ -1,0 +1,49 @@
+import 'package:chacha_health/main.dart';
+import 'package:chacha_health/steps.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main(){
+  testWidgets('permission, walk, repeated sync and manual fallback',(t)async{
+    final today=date(DateTime.now());
+    final rows=<String,RowData>{today:{'steps':125}};
+    var granted=false;
+    int calls=0;
+    final bridge=t.binding.defaultBinaryMessenger;
+    bridge.setMockMethodCallHandler(stepChannel,(call)async{
+      calls++;
+      if(!granted)return 'denied';
+      if(call.method=='enable')return 'ok';
+      return {today:3200};
+    });
+    addTearDown(()=>bridge.setMockMethodCallHandler(stepChannel,null));
+    await t.pumpWidget(Health(rows,(k,v)async{}));
+    await t.pump();
+    expect(calls,0);
+    Future<void> hit(Finder f)async{
+      await t.ensureVisible(f);
+      await t.pump();
+      await t.tap(f);
+      await t.pump();
+      await t.pump(const Duration(milliseconds:500));
+      await t.pump();
+    }
+    await hit(find.text('設定'));
+    await hit(find.text('歩数を自動取得'));
+    expect(find.textContaining('歩数の許可がありません'),findsOneWidget);
+    granted=true;
+    await hit(find.text('歩数を自動取得'));
+    expect(rows['profile']!['bond'],3);
+    expect(rows['profile']!['life']['walk'],true);
+    expect(rows['profile']!['care']['potty'],0);
+    await hit(find.text('ホーム'));
+    expect(find.text('3200 歩'),findsOneWidget);
+    await hit(find.byTooltip('歩数を更新'));
+    expect(rows['profile']!['bond'],3);
+    granted=false;
+    await hit(find.byTooltip('歩数を更新'));
+    expect(rows['profile']!['stepAuto'],false);
+    expect(find.text('125 歩'),findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+}

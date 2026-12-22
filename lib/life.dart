@@ -4,7 +4,7 @@ import 'care.dart';
 const modes = {
   'life': 'いのちモード',
   'forever': 'ずっと一緒',
-  'grow': 'お世話モード',
+  'grow': '成長モード',
 };
 const explanations = {
   'life': '子犬から成長し、年を重ねます。体調を崩すことがあり、いつかお別れが訪れます。',
@@ -17,7 +17,7 @@ class Life {
   Life(Data profile,String today): v=Map<String,dynamic>.from(profile['life']??{}){
     v['start']??=today;
     v['last']??=today;
-    if(!unlocked || !modes.containsKey(v['mode']))v['mode']='life';
+    if(!modes.containsKey(v['mode'])||(!unlocked&&v['mode']=='forever'))v['mode']='grow';
   }
   int n(String k)=>v[k]??0;
   String get mode=>v['mode'];
@@ -25,11 +25,11 @@ class Life {
   bool get unlocked=>n('farewells')>0;
   bool get sick=>mode=='life' && !gone && v['sick']==true;
   int get days=>n('days');
-  bool get puppy=>mode!='forever' && days<60;
-  String get age=>mode=='forever'?'成犬': '${days~/30}歳${days%30*12~/30}か月';
-  String get stage=>puppy?'子犬':mode=='life'&&days>=330?'シニア':'成犬';
+  bool get puppy=>mode!='forever' && days<24;
+  String get age=>mode=='forever'?'成犬': '${days~/12}歳${days%12}か月';
+  String get stage=>puppy?'子犬':mode=='life'&&days>=132?'シニア':'成犬';
   String get label=>mode=='forever'?'茶々 ・ 成犬（年齢固定）':'茶々　$age ・ $stage';
-  int get limit=>math.max(1,900-n('lost'));
+  int get limit=>math.max(1,360-n('lost'));
   void mark(String action){
     if(gone)return;
     if(action=='walk'||action=='food')v[action]=true;
@@ -68,12 +68,12 @@ class Life {
         }
       }else if(next<42){
         v['sick']=true;
-        v['lost']=math.min(n('lost')+3,math.max(0,900-days-1));
+        v['lost']=math.min(n('lost')+3,math.max(0,360-days-1));
       }
       v['days']=math.min(days+span,limit);
       if(days>=limit)_farewell(today);
     }else if(mode=='grow'){
-      v['days']=math.min(days+span,math.max(90,days));
+      v['days']=math.min(days+span,math.max(36,days));
     }
     v.remove('food');
     v.remove('walk');
@@ -90,7 +90,7 @@ class Life {
     v['memory']="${v['start']} 〜 $today　$age";
   }
   void choose(String next,String today){
-    if(!unlocked||!modes.containsKey(next))return;
+    if(!modes.containsKey(next)||(!unlocked&&next=='forever'))return;
     if(gone){
       final count=n('farewells');
       final memory=v['memory'];

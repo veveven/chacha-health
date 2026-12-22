@@ -1,3 +1,4 @@
+import 'habit_options.dart';
 import 'steps.dart';
 import 'life.dart';
 import "walk.dart";
@@ -12,7 +13,6 @@ import 'package:sqflite/sqflite.dart';
 
 const habits = [
   '寝る直前の食事を控えた',
-  'お酒を飲まなかった',
   '食事のバランスを意識した',
   'こまめに水分をとった',
   '体を動かした',
@@ -87,6 +87,58 @@ class Health extends StatefulWidget {
 }
 
 class _Health extends State<Health> with WidgetsBindingObserver {
+  String storeStatus='unavailable';
+  String? storePrice;
+  Future<void> checkStore() async {
+    try{
+      await habitStore.invokeMethod<void>('check');
+    }catch(_){
+      if(mounted)setState(()=>storeStatus='unavailable');
+    }
+  }
+  Future<void> buySlots() async {
+    if(storeStatus!='ready'||profile['paidSlots']==true)return;
+    setState(()=>storeStatus='opening');
+    try{
+      if(await habitStore.invokeMethod<bool>('buy')==true)return;
+    }catch(_){}
+    if(mounted)setState(()=>storeStatus='unavailable');
+  }
+  Future<void> storeUpdate(String status,String? price)async{
+    if(!mounted)return;
+    setState((){
+      storeStatus=status;
+      storePrice=price;
+    });
+    if(!['ready','owned','unlisted'].contains(status))return;
+    while(mounted&&busy){await Future<void>.delayed(const Duration(milliseconds:80));}
+    if(!mounted||status!=storeStatus)return;
+    final paid=status=='owned';
+    if((profile['paidSlots']==true)!=paid){
+      await save('profile',{...profile,'paidSlots':paid});
+    }
+  }
+  Widget slotOptions(int count)=>ExpansionTile(
+    title:Text('習慣の登録枠　$count / ${habitLimit(profile)}'),
+    subtitle:const Text('無料5枠 ・ 広告で＋1枠 ・ 買い切りで＋5枠'),
+    onExpansionChanged:(open){if(open)checkStore();},
+    children:[
+      ListTile(title:const Text('テスト広告を見て1枠追加'),
+        subtitle:const Text('この端末で1回限り'),
+        trailing:profile['adSlot']==true?const Icon(Icons.check_circle,color:green):
+          TextButton(onPressed:busy||watching?null:()=>earn('slot'),child:Text(watching?'読込中':'広告を見る'))),
+      ListTile(title:const Text('5枠追加（買い切り）'),
+        subtitle:Text(profile['paidSlots']==true?'購入済み':switch(storeStatus){
+          'pending'=>'お支払いの完了を待っています',
+          'opening'=>'Google Playで確認中',
+          'ready'=>'Google Playの購入画面で確認できます',
+          'cancelled'=>'購入をキャンセルしました',
+          _=>'現在は購入できません。Google Playでの商品提供が必要です。',
+        }),
+        trailing:storeStatus=='ready'&&profile['paidSlots']!=true?
+          TextButton(onPressed:busy?null:buySlots,child:Text(storePrice??'価格を確認')):null),
+      TextButton(onPressed:checkStore,child:const Text('購入状況を確認・復元')),
+    ]);
   bool syncing=false;
   bool foreground=true;
   String? stepNote;
@@ -227,13 +279,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
     if(foreground)syncClock(resume:true);
+    if(foreground && (storeStatus=="pending"||storeStatus=="opening"||profile["paidSlots"]==true))checkStore();
   }
 
   final nav = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
   late Life life;
   Future<void> selectLife(String mode) async {
-    if(!life.unlocked||busy||watching)return;
+    if((!life.unlocked&&mode=='forever')||busy||watching)return;
     final welcome=life.gone;
     final confirmed=await showDialog<bool>(
       context:nav.currentState!.overlay!.context,
@@ -266,16 +319,15 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       Text(life.v['memory'],textAlign:TextAlign.center),
       const Padding(padding:EdgeInsets.all(16),child:Text('お散歩で見つけた葉っぱも、一緒にお昼寝した日も、ずっと大切な思い出だよ。ありがとう。\n　　　　　　　　　茶々より')),
       if(life.n('farewells')==1)
-        const Text('「ずっと一緒」と「お世話モード」が解放されました',textAlign:TextAlign.center,style:TextStyle(color:green,fontWeight:FontWeight.bold)),
+        const Text('「ずっと一緒」が解放されました',textAlign:TextAlign.center,style:TextStyle(color:green,fontWeight:FontWeight.bold)),
       const Text('次の茶々を迎えるときに選べます。今は選ばず、記録を続けても大丈夫です。'),
     ]else...[
       ListTile(leading:const Icon(Icons.pets,color:green),title:Text(life.label),
         subtitle:Text(modes[life.mode]!)),
-      if(!life.unlocked)Text(explanations['life']!),
-      if(life.mode=='life')const Text('30日で1歳。散歩や食事、トイレの清潔さが体調に影響します。習慣の達成は元気の助けになります。体重や減量ペースは寿命に影響しません。'),
+      if(!life.unlocked)const Text('初めてのお別れ後に「ずっと一緒」も選べます。'),
+      if(life.mode=='life')const Text('12日で1歳。散歩や食事、トイレの清潔さが体調に影響します。習慣の達成は元気の助けになります。体重や減量ペースは寿命に影響しません。'),
     ],
-    if(life.unlocked)
-      for(final key in ['forever','grow','life'])
+    for(final key in [if(life.unlocked)'forever','grow','life'])
         ListTile(
           title:Text(modes[key]!),
           subtitle:Text(explanations[key]!),
@@ -339,6 +391,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(!mounted)return;
     setState(()=>watching=false);
     if(ok){
+      if(key=='slot'){
+        await save('profile',{...profile,'adSlot':true});
+        return;
+      }
       pet.reward(key);
       await keepPet();
     }else{
@@ -380,6 +436,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    habitStore.setMethodCallHandler((call)async{
+      if(call.method=='status')await storeUpdate(call.arguments['state'],call.arguments['price']);
+    });
+    if(profile['paidSlots']==true)checkStore();
     refreshPet();
     WidgetsBinding.instance.addPostFrameCallback((_)async{if(mounted&&!busy){await keepPet();await syncSteps(recent:true);}});
     WidgetsBinding.instance.addObserver(this);
@@ -388,6 +448,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    habitStore.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     mealEnd?.cancel();
     timer.cancel();
@@ -477,6 +538,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   RowData get profile => widget.data['profile'] ?? <String, dynamic>{};
   Future<void> editHabit([String? id]) async {
     final list = choices(profile);
+    if(id==null && list.length>=habitLimit(profile))return;
+    String period=id==null?'いつでも':periodOf(profile,id);
     String value = list[id] ?? '';
     String? error;
     final result = await showDialog<String>(
@@ -485,7 +548,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         builder: (ctx, update) => AlertDialog(
           scrollable: true,
           title: Text(id == null ? '習慣を追加' : '習慣を編集'),
-          content: TextFormField(
+          content: Column(mainAxisSize:MainAxisSize.min,children:[
+            Wrap(spacing:4,children:[
+              for(final part in periods)ChoiceChip(
+                label:Text(part),selected:period==part,
+                onSelected:(_)=>update((){period=part;error=null;}),
+              ),
+            ]),
+            TextFormField(
             initialValue: value,
             autofocus: true,
             maxLength: 60,
@@ -494,7 +564,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               errorText: error,
             ),
             onChanged: (s) => value = s.trim(),
-          ),
+          )]),
           actions: [
             if (id != null)
               TextButton(
@@ -508,8 +578,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             FilledButton(
               onPressed: () {
                 if (value.isEmpty ||
-                    list.entries.any((e) => e.key != id && e.value == value)) {
-                  update(() => error = '重複しない習慣名を入力してください');
+                    sameHabit(list,profile,id,value,period)) {
+                  update(() => error = value.isEmpty?'習慣名を入力してください':'この時間帯には登録済みです');
                   return;
                 }
                 Navigator.pop(ctx, value);
@@ -521,12 +591,17 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       ),
     );
     if (result == null || !mounted || pet.locked) return;
+    final slots=Map<String,String>.from(profile['periods']??{});
     if (result.isEmpty) {
       list.remove(id);
+      slots.remove(id);
     } else {
-      list[id ?? 'habit_${DateTime.now().microsecondsSinceEpoch}'] = result;
+      if(id==null && list.length>=habitLimit(profile))return;
+      final key=id??'habit_${DateTime.now().microsecondsSinceEpoch}';
+      list[key]=result;
+      slots[key]=period;
     }
-    await save('profile', {...profile, 'items': list});
+    await save('profile', {...profile, 'items': list,'periods':slots});
   }
 
   Widget select(String label, String key, List<String> options) => ListTile(
@@ -555,9 +630,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ? profile['initial']
         : widget.data[days.last]?['weight'];
     final start = profile['initial'];
+    final seed=DateTime.parse(day).difference(DateTime(2026)).inDays.abs();
     final messages = [
+      if(w==null||height==null)worldTips[seed%worldTips.length],
       if (w != null && height != null)
         '成人の体格の目安、BMIは${(w * 10000 / height / height).toStringAsFixed(1)}。身長と${days.isEmpty ? '開始時' : '直近'}の体重から計算したよ。体脂肪率とは別の指標だよ。',
+      for(int j=1;j<worldTips.length;j++)
+        worldTips[(seed+j)%worldTips.length],
       if (start != null && days.isNotEmpty)
         '開始時からの変化は${w > start ? '+' : ''}${(w - start).toStringAsFixed(1)} kg。グラフで数日分の流れを見てみよう。',
       '${fiber(profile['sex'] ?? '', profile['age'] ?? '')} 次の食事で、みそ汁にきのこを足してみるのはどう？',
@@ -568,7 +647,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       ListTile(
         leading: const Icon(Icons.pets, color: green),
         title: const Text('茶々からひとこと'),
-        subtitle: Text(messages[tipIndex % messages.length]),
+        subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(messages[tipIndex % messages.length]),
+          if(w!=null&&height!=null&&tipIndex%messages.length==0)
+            Text(worldTips[seed%worldTips.length]),
+        ]),
         trailing: IconButton(
           tooltip: '次のヒント',
           icon: const Icon(Icons.arrow_forward_ios, size: 17),
@@ -682,8 +765,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         title:const Text('茶々と仲直りしよう'),
         subtitle:Text('習慣をあと${6-progress}個達成すると編集できます。翌日にも引き継げます。'),
       ),
-      if (!pet.locked && tab == 1 && profile['items'] == null)
-        const Text('最初の習慣は例です。鉛筆を押すと、好きな内容に変更したり、一覧から外したりできます。'),
+
       ListTile(
         leading: SizedBox.square(
           dimension: 30,
@@ -707,9 +789,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       if (tab == 1)
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text('最初の習慣は記入例です。鉛筆で名前を変更したり、一覧から外したりできます。達成済みのスタンプは残ります。'),
+          child: Text('鉛筆で例を変更できます。「散歩」は朝と晩に分けて登録できます。'),
         ),
-      for (final e in items.entries.take(tab == 0 ? 3 : items.length))
+      for(final period in periods)
+        if(items.keys.any((k)=>periodOf(profile,k)==period))...[
+          Align(alignment:Alignment.centerLeft,child:Padding(
+            padding:const EdgeInsets.fromLTRB(16,10,16,0),
+            child:Text(period,style:const TextStyle(color:green,fontWeight:FontWeight.bold)))),
+          for(final e in items.entries.where((e)=>periodOf(profile,e.key)==period))
         CheckboxListTile(
           secondary: tab == 1 && !pet.locked
               ? IconButton(
@@ -725,7 +812,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               ? null
               : (v) => checkHabit(e.key,v),
         ),
-      if (!pet.locked && (tab == 1 || items.isEmpty))
+        ],
+      if(tab==1)slotOptions(items.length),
+      if (!pet.locked && (tab == 1 || items.isEmpty) && items.length<habitLimit(profile))
         TextButton.icon(
           onPressed: busy ? null : () => editHabit(),
           icon: const Icon(Icons.add),
@@ -927,14 +1016,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         panel([
           for(final m in places.entries)
             ListTile(
-              enabled:total>=m.key,
+              enabled:total>=requiredStamps[m.key]!,
               selected:place==m.key,
               leading:ClipRRect(borderRadius:BorderRadius.circular(9),
                 child:SizedBox(width:62,height:46,child:PlaceView(m.key))),
               title:Text(m.value),
-              subtitle:Text(total<m.key?'あと ${m.key-total} 個':place==m.key?'今の背景':'タップして移動'),
-              trailing:Icon(total<m.key?Icons.lock_outline:place==m.key?Icons.check_circle:Icons.chevron_right),
-              onTap:busy||total<m.key?null:()async{
+              subtitle:Text(total<requiredStamps[m.key]! ?'あと ${requiredStamps[m.key]!-total} 個':place==m.key?'今の背景':'タップして移動'),
+              trailing:Icon(total<requiredStamps[m.key]! ?Icons.lock_outline:place==m.key?Icons.check_circle:Icons.chevron_right),
+              onTap:busy||total<requiredStamps[m.key]! ?null:()async{
                 await save('profile',{...profile,'place':m.key});
                 if(mounted && profile['place']==m.key){
                   messenger.currentState?.showSnackBar(SnackBar(
@@ -974,7 +1063,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                  '成人向けの一般情報です。性別と年齢区分は食物繊維の参考値に使います。妊娠・授乳中や食事・運動の制限がある場合は個別の指示を優先してください。\n厚生労働省「日本人の食事摂取基準（2025年版）」食物繊維、「健康づくりのための身体活動・運動ガイド2023」、e-ヘルスネット「BMI」',
+                  '成人向けの一般情報です。性別と年齢区分は食物繊維の参考値に使います。妊娠・授乳中や食事・運動の制限がある場合は個別の指示を優先してください。\n厚生労働省「日本人の食事摂取基準（2025年版）」食物繊維、「健康づくりのための身体活動・運動ガイド2023」、e-ヘルスネット「BMI」\n海外の話題：英国NHS「5 A Day」、米国CDC「About Sleep」、カナダ食事ガイド「Eat meals with others」、WHO「Physical activity」。海外の目安はその国での例です。',
                 ),
               ),
             ],

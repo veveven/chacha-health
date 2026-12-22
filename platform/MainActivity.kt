@@ -21,6 +21,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
+    private var store: HabitStore? = null
+    override fun onDestroy() { store?.close(); super.onDestroy() }
     private val permission = HealthPermission.getReadPermission(StepsRecord::class)
     private var pending: MethodChannel.Result? = null
     private val request = registerForActivityResult(
@@ -33,6 +35,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        store = HabitStore(this,engine.dartExecutor.binaryMessenger)
         MethodChannel(engine.dartExecutor.binaryMessenger, "chacha/steps")
             .setMethodCallHandler { call, reply ->
                 if (call.method != "enable" && call.method != "read") {

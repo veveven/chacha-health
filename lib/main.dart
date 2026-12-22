@@ -1,3 +1,4 @@
+import 'steps.dart';
 import 'life.dart';
 import "walk.dart";
 import 'places.dart';
@@ -86,19 +87,140 @@ class Health extends StatefulWidget {
 }
 
 class _Health extends State<Health> with WidgetsBindingObserver {
-  void syncClock(){
+  bool syncing=false;
+  bool foreground=true;
+  String? stepNote;
+  String? checked;
+  Steps get steps=>Steps(profile);
+
+  Future<void> syncSteps({bool enable=false,bool recent=false}) async {
+    if(!mounted||syncing||busy||watching||!foreground||(!enable&&!steps.enabled))return;
+    setState(()=>syncing=true);
+    try {
+      final Object? result;
+      if(enable){
+        final status=await stepChannel.invokeMethod<String>('enable');
+        if(!mounted)return;
+        if(status!='ok'){
+          await stepProblem(status);
+          return;
+        }
+      }
+      final today=date(DateTime.now());
+      final dates=enable?[today]:steps.dates(today,recent);
+      result=await stepChannel.invokeMethod<Object>('read',{'dates':dates});
+      if(!mounted||busy||watching||today!=day||today!=date(DateTime.now()))return;
+      if(result is! Map){
+        await stepProblem(result?.toString());
+        return;
+      }
+      final totals=Map<String,dynamic>.from(profile['stepData']??{});
+      for(final d in dates){
+        final count=result[d];
+        if(count is int && count>=0)totals[d]=count;
+      }
+      final next=<String,dynamic>{...profile,'stepAuto':true,'stepData':totals,
+        if(enable)'stepStart':today};
+      final int? count=result[today];
+      final added=count==null||life.gone?0:Steps(next).credit(today,count);
+      if(added>0){
+        final updated=Care({...profile,'care':pet.v},DateTime.now());
+        updated.act('walk',DateTime.now());
+        if(added>1)updated.mood(10*(added-1));
+        updated.say(walkPhrase(count!));
+        final updatedLife=Life({...profile,'life':life.v},day)..mark('walk');
+        next['care']=updated.v;
+        next['life']=updatedLife.v;
+      }
+      await save('profile',next);
+      if(!mounted||!identical(profile,next))return;
+      setState((){
+        if(added>0)refreshPet();
+        checked=DateTime.now().toString().substring(11,16);
+        stepNote=count==null?'歩数の反映待ちです。歩いたあとに再度更新できます。':null;
+      });
+    }catch(_){
+      if(mounted)await stepProblem('error');
+    }finally{
+      if(mounted)setState(()=>syncing=false);
+    }
+  }
+
+  Future<void> stepProblem(String? status) async{
+    final stop=status=='unsupported'||status=='denied';
+    setState((){
+      stepNote=status=='unsupported'?'この端末では標準の歩数計測を利用できません。AndroidとGoogle Playシステムの更新をご確認ください。':
+        status=='denied'?'歩数の許可がありません。ヘルスコネクトの「アプリの権限」で許可できます。':
+        '歩数を読み込めませんでした。少し待って再度お試しください。';
+    });
+    if(stop&&steps.enabled)await save('profile',{...profile,'stepAuto':false});
+  }
+
+  Future<void> clearSteps() async{
+    final ok=await showDialog<bool>(context:nav.currentState!.overlay!.context,builder:(c)=>AlertDialog(
+      title:const Text('取り込んだ歩数を削除しますか？'),
+      content:const Text('自動取得を停止し、アプリ内の自動取得分を削除します。手入力やヘルスコネクト側の記録、獲得済みの絆は残ります。'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('戻る')),
+        TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('削除')),
+      ]));
+    if(ok!=true||!mounted||busy)return;
+    await save('profile',{...profile,'stepAuto':false}..remove('stepData')..remove('stepStart'));
+    if(mounted)setState((){checked=null;stepNote=null;});
+  }
+
+  Widget stepSettings()=>panel([
+    SwitchListTile(
+      title:const Text('歩数を自動取得'),
+      subtitle:const Text('ヘルスコネクトの歩数のみ読み取ります。位置情報は使いません。'),
+      value:steps.enabled,
+      onChanged:busy||syncing?null:(v)async{
+        if(v){await syncSteps(enable:true);return;}
+        await save('profile',{...profile,'stepAuto':false});
+        if(mounted)setState(()=>stepNote=null);
+      }),
+    if(syncing)const LinearProgressIndicator(),
+    if(stepNote!=null)Padding(padding:const EdgeInsets.all(12),child:Text(stepNote!)),
+    ListTile(title:const Text('1日の目標歩数'),trailing:Text('${steps.goal} 歩'),
+      onTap:busy?null:()=>input('profile','stepGoal','目標歩数','歩',999999)),
+    const Padding(padding:EdgeInsets.all(12),child:Text('許可した日から、起動・復帰時に直近7日分、表示中は約1分ごとに今日の合計を更新します。連携した時計などの歩数も含む場合があります。歩数は端末内に保存し、広告には使いません。\n\n今日の自動取得分は1,000歩ごとに散歩1回・絆1個。絆3個で冒険のスタンプ1個分です。手入力と自動取得は合算しません。')),
+    if(profile['stepData']!=null)TextButton(onPressed:busy||syncing?null:clearSteps,child:const Text('取り込んだ歩数を削除')),
+  ]);
+
+  Widget stepSummary(){
+    final value=steps.display(day,widget.data[day]?['steps']);
+    final ratio=(value??0)/steps.goal;
+    return panel([
+      ListTile(
+        title:Text('目標 ${steps.goal} 歩　${value==null?"—":"${(100*ratio).round()}%"}'),
+        subtitle:Text(steps.enabled?
+          (stepNote??'ヘルスコネクト ${checked??""}　絆 ${steps.bond} 個'):
+          '手入力 ・ 設定から自動取得をオンにできます'),
+        trailing:IconButton(tooltip:steps.enabled?'歩数を更新':'歩数の設定',
+          onPressed:busy||syncing?null:()=>steps.enabled?syncSteps(recent:true):setState(()=>tab=4),
+          icon:Icon(steps.enabled?Icons.refresh:Icons.settings_outlined))),
+      LinearProgressIndicator(value:ratio.clamp(0.0,1.0),minHeight:6,color:green),
+    ]);
+  }
+
+  Future<void> syncClock({bool resume=false}) async{
+    if(!foreground)return;
     if(busy||watching||!mounted)return;
     final now=DateTime.now();
     final d=date(now);
     if(d!=day||now.millisecondsSinceEpoch~/60000!=pet.n('tick')~/60000){
       final before=life.gone;
       setState((){day=d;refreshPet();if(!before&&life.gone)tab=0;});
-      keepPet();
+      await keepPet();
+      await syncSteps(recent:resume);
+    }else if(resume){
+      await syncSteps(recent:true);
     }
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed)syncClock();
+    foreground=state==AppLifecycleState.resumed;
+    if(foreground)syncClock(resume:true);
   }
 
   final nav = GlobalKey<NavigatorState>();
@@ -187,7 +309,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     }
     if(key=='walk'){
       if(pet.asleep(DateTime.now()))return;
-      final place=currentPlace(profile['place'] as int?,points(widget.data));
+      final place=currentPlace(profile['place'] as int?,points(widget.data)+steps.bonus);
       showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),profile['tag']??0,puppy:life.puppy));
     }
     life.mark(key);
@@ -253,7 +375,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     refreshPet();
-    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&!busy)keepPet();});
+    WidgetsBinding.instance.addPostFrameCallback((_)async{if(mounted&&!busy){await keepPet();await syncSteps(recent:true);}});
     WidgetsBinding.instance.addObserver(this);
     timer = Timer.periodic(const Duration(seconds: 5), (_) => syncClock());
   }
@@ -301,7 +423,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             autofocus: true,
             onChanged: (s) => val = s.trim(),
             keyboardType: TextInputType.numberWithOptions(
-              decimal: field != 'steps',
+              decimal: field != 'steps' && field != 'stepGoal',
             ),
             decoration: InputDecoration(suffixText: unit, errorText: error),
           ),
@@ -322,7 +444,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                     (field == 'height' && x < 50) ||
                     x < 0 ||
                     x > limit ||
-                    (field == 'steps' && x is! int) ||
+                    ((field == 'steps'||field == 'stepGoal') && x is! int) ||
                     (x == 0 && field != 'steps' && field != 'sleep')) {
                   refresh(() => error = '入力値を確認してください');
                   return;
@@ -457,9 +579,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     String unit,
     num limit,
   ) {
-    final x = widget.data[key]?[field];
+    final auto=field=='steps'&&steps.enabled&&steps.read(key)!=null;
+    final x=field=='steps'?steps.display(key,widget.data[key]?[field]):widget.data[key]?[field];
     return ListTile(
-      title: Text(title),
+      title: Text(auto?'歩数（自動）':title),
       trailing: Text(
         x == null ? '＋ 入力' : '$x $unit',
         style: const TextStyle(
@@ -468,7 +591,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           fontSize: 17,
         ),
       ),
-      onTap: busy ? null : () => input(key, field, title, unit, limit),
+      onTap: busy||auto ? null : () => input(key, field, title, unit, limit),
     );
   }
 
@@ -485,7 +608,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final items = choices(profile);
     if(pet.locked&&items.isEmpty)items.addAll(choices({}));
     final done = items.keys.where((h) => row[h] == true).length;
-    final total = points(data);
+    final total = points(data)+steps.bonus;
     final place=currentPlace(profile['place'] as int?,total);
     final goal = data['profile']?['goal'];
     final weight = row['weight'];
@@ -657,12 +780,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       IconData icon,
       Color color,
     ) {
-      final x = row[field];
+      final auto=field=='steps'&&steps.enabled&&steps.read(day)!=null;
+      final x=field=='steps'?steps.display(day,row[field]):row[field];
       final mins = x == null ? 0 : (x * 60).round();
       return Expanded(
         child: panel([
           InkWell(
-            onTap: busy ? null : () => input(day, field, label, unit, limit),
+            onTap: busy ? null : auto ? ()=>syncSteps(recent:true) : () => input(day, field, label, unit, limit),
             child: Padding(
               padding: const EdgeInsets.all(13),
               child: Row(
@@ -673,7 +797,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(label),
+                        Text(auto?'歩数（自動）':label),
                         FittedBox(
                           child: Text(
                             x == null
@@ -737,6 +861,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         const SizedBox(height: 12),
         if(!life.gone)carePanel(),
         metrics,
+        stepSummary(),
         if (!life.gone && profile["mute"] != true) tips(),
         chart,
         checks,
@@ -791,7 +916,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 12),
         ],
-        Text('背景を選ぶ　・　習慣スタンプ $total 個'),
+        Text('背景を選ぶ ・ 合計 $total 個（絆ボーナス ${steps.bonus} 個）'),
         const SizedBox(height: 14),
         panel([
           for(final m in places.entries)
@@ -849,9 +974,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ),
         ]),
 
+        stepSettings(),
         modesPanel(),
         const Text(
-          '歩数と睡眠は手入力です。睡眠は7時間30分なら7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
+          '睡眠は手入力です。睡眠は7時間30分なら7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
         ),
       ],
     ];
@@ -887,6 +1013,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           body: ListView(
             key: ValueKey((tab,life.mode,life.gone)),
             padding: const EdgeInsets.all(16),
+            cacheExtent: 650,
             children: pages[tab],
           ),
           bottomNavigationBar: NavigationBar(

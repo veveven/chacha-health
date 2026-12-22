@@ -2,8 +2,8 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/sleep-fix]
-    paths: ['lib/**', 'test/**', 'android/**', 'assets/**', 'pubspec.*', '.github/workflows/android.yml']
+    branches: [main, feature/steps]
+    paths: ['lib/**', 'test/**', 'android/**', 'platform/**', 'assets/**', 'pubspec.*', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -25,10 +25,11 @@ jobs:
         run: |
           flutter create --no-pub --platforms android --org com.veveven --project-name chacha_health "$RUNNER_TEMP/chacha_health"
           cp -r "$RUNNER_TEMP/chacha_health/android" .
-          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health 071"/' android/app/src/main/AndroidManifest.xml
-          sed -i '/applicationId = /s/chacha_health"/chacha_health.preview071"/' android/app/build.gradle.kts
+          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health 08"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/applicationId = /s/chacha_health"/chacha_health.preview08"/' android/app/build.gradle.kts
           sed -i '/<activity/i\        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>' android/app/src/main/AndroidManifest.xml
-          grep -F 'applicationId = "com.veveven.chacha_health.preview071"' android/app/build.gradle.kts
+          grep -F 'applicationId = "com.veveven.chacha_health.preview08"' android/app/build.gradle.kts
+          python3 platform/setup.py
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

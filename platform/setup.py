@@ -1,0 +1,34 @@
+from pathlib import Path
+import shutil
+
+app = Path("android/app")
+src = app / "src/main"
+activity = src / "kotlin/com/veveven/chacha_health/MainActivity.kt"
+assert activity.is_file()
+shutil.copyfile("platform/MainActivity.kt", activity)
+gradle = app / "build.gradle.kts"
+with gradle.open("a") as out:
+    out.write('''
+dependencies {
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+}
+''')
+manifest = src / "AndroidManifest.xml"
+xml = manifest.read_text().replace("<application",'''<uses-permission android:name="android.permission.health.READ_STEPS" />
+    <application''',1)
+xml = xml.replace("</application>",'''    <activity android:name=".StepsPrivacyActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias android:name=".ViewPermissionUsageActivity"
+            android:exported="true" android:targetActivity=".StepsPrivacyActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+    </application>''')
+manifest.write_text(xml)

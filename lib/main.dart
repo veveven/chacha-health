@@ -885,7 +885,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             ],
           ),
           body: ListView(
-            key: ValueKey(tab),
+            key: ValueKey((tab,life.mode,life.gone)),
             padding: const EdgeInsets.all(16),
             children: pages[tab],
           ),

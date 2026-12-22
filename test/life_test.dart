@@ -68,6 +68,7 @@ void main(){
     await t.pump();
     expect(data[today]!['weight'],62.0);
     expect(data['profile']!['life']['mode'],'forever');
+    expect(find.textContaining('茶々とのお別れ'),findsNothing);
     expect(find.textContaining('年齢固定'),findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });

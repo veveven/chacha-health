@@ -10,7 +10,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
 
-0.6.1 のアプリ ID は com.veveven.chacha_health.preview061 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
+0.7 のアプリ ID は com.veveven.chacha_health.preview07 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
 
 
 ## お世話の試用
@@ -21,3 +21,5 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 報酬は Google の Android 用テストIDを使用。収益は発生しない。広告完了時にジャーキーは1回、鹿の骨は2回で1個。ベッドは1回で以降ずっと寝るときに使える。本番配信に先立ち、広告設定と同意取得、プライバシー表示を整える。
 
 散歩はホームから開始する。部屋からは森へ出て、屋外は選択中の背景を使う。再生ボタンはアニメーションだけを再開し、散歩の効果は再加算しない。
+
+0.7 は初回のみいのちモード固定。年齢は暦日30日で1歳。お別れ後にモードを選択可能。記録と解放状態は端末内のみ。寿命テストは test/life_test.dart の仮想日付で実行。撮影画像そのものはアプリに同梱しない。

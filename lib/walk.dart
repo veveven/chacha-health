@@ -6,7 +6,8 @@ int trail(int place) => place == -1 ? 0 : place;
 
 class Walk extends StatefulWidget {
   final int place, tag;
-  const Walk(this.place, this.tag, {super.key});
+  final bool puppy;
+  const Walk(this.place, this.tag, {this.puppy=false,super.key});
   @override
   State<Walk> createState() => _Walk();
 }
@@ -41,7 +42,7 @@ class _Walk extends State<Walk> with SingleTickerProviderStateMixin {
         child:SizedBox(width:400,height:264,child:AnimatedBuilder(
           animation:clock,
           child:PlaceView(widget.place,night:DateTime.now().hour>=22||DateTime.now().hour<6),
-          builder:(_,background)=>WalkFrame(widget.place,clock.value*seconds,widget.tag,background!),
+          builder:(_,background)=>WalkFrame(widget.place,clock.value*seconds,widget.tag,background!,puppy:widget.puppy),
         )),
       ))),
       Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
@@ -62,7 +63,8 @@ class WalkFrame extends StatelessWidget {
   final int place, tag;
   final double t;
   final Widget background;
-  const WalkFrame(this.place,this.t,this.tag,this.background,{super.key});
+  final bool puppy;
+  const WalkFrame(this.place,this.t,this.tag,this.background,{this.puppy=false,super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +126,7 @@ class WalkFrame extends StatelessWidget {
           f=pop<.64?7:4;
           words='ぴょん！';
           if(t>9.22&&t<10.86){
-            snow=Offset(x+48,y+51);
+            snow=puppy?Offset(x+82,y+54):Offset(x+48,y+51);
             words='お鼻、つめたい…';
           }
           if(t>=10.65&&t<11.95){
@@ -161,7 +163,7 @@ class WalkFrame extends StatelessWidget {
     final collar=sniff?(f==0?const Offset(57,70):const Offset(51,91)):
         f<4?const Offset(73,71):f==13?const Offset(66,54):
         f==7?const Offset(56,55):f==12?const Offset(59,110):const Offset(55,73);
-    final neck=Offset(x,y)+collar;
+    final neck=Offset(x,y)+(puppy&&!sniff&&f>=4&&f<=6?const Offset(80,80):collar);
     return Stack(clipBehavior:Clip.hardEdge,children:[
       Positioned.fill(child:background),
       Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,leaf,threat,place,depth))),
@@ -169,7 +171,7 @@ class WalkFrame extends StatelessWidget {
         ClipRect(child:FractionallySizedBox(
           widthFactor:sniff?2:4,heightFactor:sniff?2:4,
           alignment:sniff?Alignment(f==0?-1:1,-1):Alignment((f%4)*2/3-1,(f~/4)*2/3-1),
-          child:Image.asset(sniff?'assets/meal.webp':'assets/pet.webp',fit:BoxFit.fill,gaplessPlayback:true),
+          child:Image.asset(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),fit:BoxFit.fill,gaplessPlayback:true),
         )))),
       if(tag>0&&depth<.3)
         Positioned(left:neck.dx-9,top:neck.dy-7,child:Icon(tag==1?Icons.local_florist:Icons.star_rounded,size:17,color:tag==1?Colors.pinkAccent:Colors.amber)),

@@ -1,3 +1,4 @@
+import 'life.dart';
 import "walk.dart";
 import 'places.dart';
 import 'care.dart';
@@ -90,7 +91,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final now=DateTime.now();
     final d=date(now);
     if(d!=day||now.millisecondsSinceEpoch~/60000!=pet.n('tick')~/60000){
-      setState((){day=d;refreshPet();});
+      final before=life.gone;
+      setState((){day=d;refreshPet();if(!before&&life.gone)tab=0;});
       keepPet();
     }
   }
@@ -101,20 +103,81 @@ class _Health extends State<Health> with WidgetsBindingObserver {
 
   final nav = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
+  late Life life;
+  Future<void> selectLife(String mode) async {
+    if(!life.unlocked||busy||watching)return;
+    final welcome=life.gone;
+    final confirmed=await showDialog<bool>(
+      context:nav.currentState!.overlay!.context,
+      builder:(ctx)=>AlertDialog(
+        title:Text(modes[mode]!),
+        content:Text('${explanations[mode]}\n\n健康記録やスタンプ、持ち物は残ります。'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('戻る')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(welcome?'迎える':'変更する')),
+        ],
+      ),
+    );
+    if(!mounted||busy||confirmed!=true||life.gone!=welcome)return;
+    final next=Life({'life':life.v},day)..choose(mode,day);
+    final care=welcome?<String,dynamic>{
+      for(final k in ['bed','jerky','bone','half'])if(pet.v.containsKey(k))k:pet.v[k],
+      'tick':DateTime.now().millisecondsSinceEpoch~/60000*60000,
+    }:pet.v;
+    await save('profile',{...profile,'life':next.v,'care':care});
+    if(mounted)setState((){
+      refreshPet();
+      if(welcome&&!life.gone)tab=0;
+    });
+  }
+
+  Widget modesPanel()=>panel([
+    if(life.gone)...[
+      const Icon(Icons.local_florist_outlined,color:green,size:34),
+      const Text('茶々とのお別れ',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+      Text(life.v['memory'],textAlign:TextAlign.center),
+      const Padding(padding:EdgeInsets.all(16),child:Text('お散歩で見つけた葉っぱも、一緒にお昼寝した日も、ずっと大切な思い出だよ。ありがとう。\n　　　　　　　　　茶々より')),
+      if(life.n('farewells')==1)
+        const Text('「ずっと一緒」と「お世話モード」が解放されました',textAlign:TextAlign.center,style:TextStyle(color:green,fontWeight:FontWeight.bold)),
+      const Text('次の茶々を迎えるときに選べます。今は選ばず、記録を続けても大丈夫です。'),
+    ]else...[
+      ListTile(leading:const Icon(Icons.pets,color:green),title:Text(life.label),
+        subtitle:Text(modes[life.mode]!)),
+      if(!life.unlocked)Text(explanations['life']!),
+      if(life.mode=='life')const Text('30日で1歳。散歩や食事、トイレの清潔さが体調に影響します。習慣の達成は元気の助けになります。体重や減量ペースは寿命に影響しません。'),
+    ],
+    if(life.unlocked)
+      for(final key in ['forever','grow','life'])
+        ListTile(
+          title:Text(modes[key]!),
+          subtitle:Text(explanations[key]!),
+          trailing:Icon(!life.gone&&life.mode==key?Icons.check_circle:Icons.chevron_right,color:green),
+          onTap:busy||(!life.gone&&life.mode==key)?null:()=>selectLife(key),
+        ),
+    if(!life.gone&&life.unlocked)ListTile(title:const Text('前の茶々との思い出'),subtitle:Text(life.v['memory']??'')),
+  ]);
   late Care pet;
   Iterable<String> get petIds=>pet.locked&&choices(profile).isEmpty?habits:choices(profile).keys;
   int progress=0;
   bool watching=false;
   void refreshPet(){
+    life=Life(profile,day);
+    life.advance(day,widget.data,choices(profile).keys,Map<String,dynamic>.from(profile['care']??{}));
     pet=Care(profile,DateTime.now());
+    if(life.gone){
+      pet.v['locked']=false;
+      meal=null;
+      progress=0;
+      return;
+    }
     progress=pet.recovery(widget.data,day,petIds);
   }
-  Future<void> keepPet()=>save('profile',{...profile,'care':pet.v});
+  Future<void> keepPet()=>save('profile',{...profile,'care':pet.v,'life':life.v});
   String? meal;
   Timer? mealEnd;
   Future<void> act(String key) async {
     if(busy||watching)return;
-    if(meal!=null)return;
+    if(meal!=null||life.gone)return;
     if(const {'food','jerky','bone'}.contains(key)){
       if(pet.asleep(DateTime.now()) || (key!='food' && pet.n(key)<1))return;
       setState(()=>meal=key);
@@ -125,8 +188,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(key=='walk'){
       if(pet.asleep(DateTime.now()))return;
       final place=currentPlace(profile['place'] as int?,points(widget.data));
-      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),profile['tag']??0));
+      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),profile['tag']??0,puppy:life.puppy));
     }
+    life.mark(key);
     pet.act(key,DateTime.now());
     progress=pet.recovery(widget.data,day,petIds);
     await keepPet();
@@ -539,7 +603,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           label: const Text('習慣を追加'),
         ),
     ]);
-    final lake = Lake(place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
+    final lake = Lake(puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
       style: style,
       done: done,
       stats: Column(
@@ -658,15 +722,26 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     );
     final pages = <List<Widget>>[
       [
-        lake,
+        if(life.gone)modesPanel() else ...[
+          Text(life.label,style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+          const SizedBox(height:6),
+          lake,
+          if(life.sick)ListTile(
+            title:Text(life.v['critical']==true?'茶々がぐったりしています':'今日は体調が悪いみたい…'),
+            subtitle:const Text('放っておくと命に関わります。動物病院で治療できます。'),
+            trailing:FilledButton(onPressed:busy?null:()async{
+              life.treat();pet.say('診てもらって元気になったよ！');await keepPet();
+            },child:const Text('無料で治療')),
+          ),
+        ],
         const SizedBox(height: 12),
-        carePanel(),
+        if(!life.gone)carePanel(),
         metrics,
-        if (profile["mute"] != true) tips(),
+        if (!life.gone && profile["mute"] != true) tips(),
         chart,
         checks,
       ],
-      [checks, Lake(place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
+      [checks, if(!life.gone)Lake(puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
       [
         chart,
         const Text('直近7日間 ・ 日付を選んで修正'),
@@ -695,7 +770,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ]),
       ],
       [
-        Lake(place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
+        if(life.gone)modesPanel() else ...[
+        Lake(puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
         const SizedBox(height: 12),
         const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),
         const SizedBox(height: 12),
@@ -714,6 +790,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ],
         ),
         const SizedBox(height: 12),
+        ],
         Text('背景を選ぶ　・　習慣スタンプ $total 個'),
         const SizedBox(height: 14),
         panel([
@@ -772,6 +849,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ),
         ]),
 
+        modesPanel(),
         const Text(
           '歩数と睡眠は手入力です。睡眠は7時間30分なら7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
         ),
@@ -807,7 +885,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             ],
           ),
           body: ListView(
-            key: ValueKey(tab),
+            key: ValueKey((tab,life.mode,life.gone)),
             padding: const EdgeInsets.all(16),
             children: pages[tab],
           ),

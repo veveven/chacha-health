@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 
 class Meal extends StatelessWidget {
   final String kind;
-  const Meal(this.kind,{super.key});
+  final bool puppy;
+  const Meal(this.kind,{this.puppy=false,super.key});
   @override
   Widget build(BuildContext context) => Center(
     child:AspectRatio(aspectRatio:1,
@@ -32,7 +33,7 @@ class Meal extends StatelessWidget {
                     style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold,color:Color(0xff66452c)))))),
           ]);
         },
-        child:Image.asset('assets/meal.webp',fit:BoxFit.fill),
+        child:Image.asset(puppy?'assets/puppy-meal.webp':'assets/meal.webp',fit:BoxFit.fill),
       )),
   );
 }

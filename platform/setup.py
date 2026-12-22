@@ -7,6 +7,8 @@ activity = src / "kotlin/com/veveven/chacha_health/MainActivity.kt"
 assert activity.is_file()
 shutil.copyfile("platform/MainActivity.kt", activity)
 gradle = app / "build.gradle.kts"
+gradle.write_text(gradle.read_text().replace("minSdk = flutter.minSdkVersion", "minSdk = 26"))
+assert "minSdk = 26" in gradle.read_text()
 with gradle.open("a") as out:
     out.write('''
 dependencies {

@@ -25,3 +25,4 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 0.7 は初回のみいのちモード固定。年齢は暦日30日で1歳。お別れ後にモードを選択可能。記録と解放状態は端末内のみ。寿命テストは test/life_test.dart の仮想日付で実行。撮影画像そのものはアプリに同梱しない。
 
 0.8 は Android プロジェクト生成後に python3 platform/setup.py を実行する。Android 14 以上かつ SDK Extension 20 以上でヘルスコネクトの歩数の読み取りを選択可能。端末のタイムゾーンで日別集計し、今日の新たな千歩単位のみ散歩に反映する。バックグラウンド読み取り、書き込み、GPS は使用しない。公開前に Play Console の健康関連申告とプライバシーポリシーを確認する。
+Android版のインストールにはAndroid 8.0以上が必要。旧Androidでは歩数は手入力。

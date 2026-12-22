@@ -1,6 +1,6 @@
 name: chacha_health
 publish_to: none
-version: 0.5.0+5
+version: 0.6.0+6
 environment:
   sdk: ^3.9.0
 dependencies:

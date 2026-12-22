@@ -10,7 +10,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
 
-0.8 のアプリ ID は com.veveven.chacha_health.preview08 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
+0.9 のアプリ ID は com.veveven.chacha_health.preview09 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
 
 
 ## お世話の試用
@@ -22,7 +22,9 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 散歩はホームから開始する。部屋からは森へ出て、屋外は選択中の背景を使う。再生ボタンはアニメーションだけを再開し、散歩の効果は再加算しない。
 
-0.7 は初回のみいのちモード固定。年齢は暦日30日で1歳。お別れ後にモードを選択可能。記録と解放状態は端末内のみ。寿命テストは test/life_test.dart の仮想日付で実行。撮影画像そのものはアプリに同梱しない。
+0.9 は成長モードが初期設定。いのちモードは任意で、暦日12日で1歳。ずっと一緒は初めてのお別れ後に解放。記録と解放状態は端末内のみ。寿命テストは test/life_test.dart の仮想日付で実行。撮影画像そのものはアプリに同梱しない。
 
 0.8 は Android プロジェクト生成後に python3 platform/setup.py を実行する。Android 14 以上かつ SDK Extension 20 以上でヘルスコネクトの歩数の読み取りを選択可能。端末のタイムゾーンで日別集計し、今日の新たな千歩単位のみ散歩に反映する。バックグラウンド読み取り、書き込み、GPS は使用しない。公開前に Play Console の健康関連申告とプライバシーポリシーを確認する。
 Android版のインストールにはAndroid 8.0以上が必要。旧Androidでは歩数は手入力。
+
+習慣の有料枠は Google Play の消費しない一回限りの商品 habit_slots_5。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview09。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。

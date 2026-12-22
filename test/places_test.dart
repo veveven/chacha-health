@@ -6,8 +6,8 @@ void main(){
  test('room by default, unlocked places only',(){
    expect(currentPlace(null,30),-1);
    for(final k in [0,5,15,30]){
-     expect(currentPlace(k,k),k);
-     expect(currentPlace(k,k-1),-1);
+     expect(currentPlace(k,requiredStamps[k]!),k);
+     expect(currentPlace(k,requiredStamps[k]!-1),-1);
    }
  });
  testWidgets('meals and scenes at phone width',(t)async{

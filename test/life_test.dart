@@ -5,21 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main(){
   String d(int n)=>date(DateTime(2026,1,1+n));
-  test('life only until first farewell and persisted unlock',(){
+  test('growth default, voluntary life mode and persistent unlock',(){
     final life=Life({},d(0))..choose('forever',d(0));
+    expect(life.mode,'grow');
+    life.choose('life',d(0));
     expect(life.mode,'life');
     expect(life.puppy,true);
-    life.advance(d(30),{},[],{});
+    life.advance(d(12),{},[],{});
     expect(life.age,'1歳0か月');
-    life.advance(d(60),{},[],{});
+    life.advance(d(24),{},[],{});
     expect(life.puppy,false);
-    life.advance(d(899),{},[],{});
+    life.advance(d(359),{},[],{});
     expect(life.gone,false);
-    life.advance(d(900),{},[],{});
+    life.advance(d(360),{},[],{});
     expect(life.gone,true);
-    final next=Life({'life':life.v},d(901));
+    final next=Life({'life':life.v},d(361));
     expect(next.unlocked,true);
-    next.choose('forever',d(901));
+    next.choose('forever',d(361));
     next.advance(d(2020),{},[],{});
     expect(next.puppy,false);
     expect(next.gone,false);
@@ -32,10 +34,10 @@ void main(){
     expect(next.sick,false);
   });
   test('illness, care and free recovery',(){
-    final pet=Life({},d(0));
+    final pet=Life({},d(0))..choose('life',d(0));
     for(int i=1;i<=3;i++){pet.advance(d(i),{},[],{'dirty':true});}
     expect(pet.sick,true);
-    expect(pet.limit,897);
+    expect(pet.limit,357);
     final branch=Life({'life':pet.v},d(3));
     pet.treat();
     expect(pet.sick,false);
@@ -47,6 +49,17 @@ void main(){
     expect(pet.gone,false);
     expect(branch.gone,true);
     expect(branch.days,lessThan(30));
+  });
+  test('growth has no death and can resume after life',(){
+    final dog=Life({},d(0));
+    dog.advance(d(500),{},[],{});
+    expect(dog.gone,false);
+    dog.choose('life',d(500));
+    dog.advance(d(501),{},[],{});
+    dog.choose('grow',d(501));
+    dog.advance(d(1500),{},[],{});
+    expect(dog.gone,false);
+    expect(dog.mode,'grow');
   });
   testWidgets('farewell explains both modes and keeps journal',(t)async{
     final today=date(DateTime.now());

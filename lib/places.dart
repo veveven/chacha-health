@@ -8,8 +8,10 @@ const places = <int,String>{
   30:'雪山のロッジ',
 };
 
+const requiredStamps = {-1:0,0:0,5:40,15:120,30:240};
+
 int currentPlace(int? choice, int stamps) =>
-    choice != null && places.containsKey(choice) && stamps >= choice ? choice : -1;
+    choice != null && places.containsKey(choice) && stamps >= requiredStamps[choice]! ? choice : -1;
 
 String scenery(int id) => id == 5 ? 'assets/lake.webp' : 'assets/place$id.webp';
 

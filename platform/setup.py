@@ -6,12 +6,14 @@ src = app / "src/main"
 activity = src / "kotlin/com/veveven/chacha_health/MainActivity.kt"
 assert activity.is_file()
 shutil.copyfile("platform/MainActivity.kt", activity)
+shutil.copyfile("platform/HabitStore.kt",activity.with_name("HabitStore.kt"))
 gradle = app / "build.gradle.kts"
 gradle.write_text(gradle.read_text().replace("minSdk = flutter.minSdkVersion", "minSdk = 26"))
 assert "minSdk = 26" in gradle.read_text()
 with gradle.open("a") as out:
     out.write('''
 dependencies {
+    implementation("com.android.billingclient:billing:8.0.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
 }

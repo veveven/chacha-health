@@ -1,3 +1,4 @@
+import 'puppy_sleep.dart';
 import 'places.dart';
 import 'meal.dart';
 import 'dart:math' as math;
@@ -36,7 +37,13 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
     widget.care?.call('play');
     play(widget.locked?2:3);
   }
+  double caress = -100;
+  bool napping = false;
   void touch() {
+    if (widget.puppy && (widget.sleeping || napping)) {
+      caress = time;
+      if (!widget.sleeping) return;
+    }
     if(widget.sleeping){
       taps=time-last<2?taps+1:1;
       last=time;
@@ -121,7 +128,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             String note = '';
                             if(widget.sleeping){
                               f=9;
-                              dy=.006*math.sin(t*2);
+                              dy=widget.puppy ? 0 : .006*math.sin(t*2);
                               note=action==5&&dt<1?'ぴくっ':'Zzz';
                             }else if (action == 2 && dt < 3) {
                               f = dt < 1 ? 10 : 11;
@@ -168,6 +175,8 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             } else if (t % 3.7 > 3.54) {
                               f = 5;
                             }
+                            napping = f == 9;
+                            final puppyRest = widget.puppy && napping;
                             final size = wide ? 0.79 : .83;
                             return Stack(
                               clipBehavior: Clip.none,
@@ -219,6 +228,11 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                               child: LayoutBuilder(
                                                 builder: (_, box) => ClipRect(
                                                   child: Stack(fit:StackFit.expand,children:[
+                                                    if(puppyRest)
+                                                      PuppySleep(time-caress,
+                                                        FractionallySizedBox(widthFactor:4,heightFactor:4,
+                                                          alignment:const Alignment(-1/3,1/3),child:child))
+                                                    else
                                                     OverflowBox(
                                                     alignment: Alignment(
                                                       (f % 4) * 2 / 3 - 1,
@@ -230,7 +244,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                     maxHeight: box.maxWidth * 4,
                                                     child: child,
                                                     ),
-                                                    if(f==9&&action==5&&dt<.8)
+                                                    if(!widget.puppy&&f==9&&action==5&&dt<.8)
                                                       Transform.translate(
                                                         offset:Offset(0,-box.maxWidth*.025*math.sin(dt*math.pi*5).abs()),
                                                         child:ClipPath(clipper:_Ear(),child:OverflowBox(
@@ -244,7 +258,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                 ),
                                               ),
                                             ),
-                                            if(f==9 && action==5 && dt<.9)
+                                            if(!widget.puppy && f==9 && action==5 && dt<.9)
                                               Positioned.fill(child:CustomPaint(painter:_Blink(dt))),
                                             if (widget.style > 0 && f != 9)
                                               Align(

@@ -1,3 +1,4 @@
+import "walk.dart";
 import 'places.dart';
 import 'care.dart';
 import 'ads.dart';
@@ -120,6 +121,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       mealEnd=Timer(const Duration(milliseconds:3600),(){
         if(mounted)setState(()=>meal=null);
       });
+    }
+    if(key=='walk'){
+      if(pet.asleep(DateTime.now()))return;
+      final place=currentPlace(profile['place'] as int?,points(widget.data));
+      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),profile['tag']??0));
     }
     pet.act(key,DateTime.now());
     progress=pet.recovery(widget.data,day,petIds);

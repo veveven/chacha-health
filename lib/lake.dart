@@ -1,3 +1,5 @@
+import 'places.dart';
+import 'meal.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -6,7 +8,11 @@ const green = Color(0xff115837);
 class Lake extends StatefulWidget {
   final Widget? stats;
   final int style, done;
-  const Lake({super.key, this.stats, required this.style, required this.done});
+  final bool sleeping,locked,bed;
+  final ValueChanged<String>? care;
+  final int place;
+  final String? meal;
+  const Lake({this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -24,7 +30,20 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
     action = a;
   }
 
+  void ball(){
+    if(widget.sleeping){touch();return;}
+    widget.care?.call('play');
+    play(widget.locked?2:3);
+  }
   void touch() {
+    if(widget.sleeping){
+      taps=time-last<2?taps+1:1;
+      last=time;
+      play(5);
+      if(taps>=5){taps=0;play(2);widget.care?.call('wake');}
+      return;
+    }
+    if(widget.locked){play(2);return;}
     taps = time - last < .9 ? taps + 1 : 1;
     last = time;
     play(taps >= 3 ? 2 : 1);
@@ -34,7 +53,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Lake old) {
     super.didUpdateWidget(old);
-    if (widget.done > old.done) play(1);
+    if (!widget.locked && widget.done > old.done) play(1);
   }
 
   @override
@@ -45,7 +64,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final night = DateTime.now().hour >= 21 || DateTime.now().hour < 6;
+    final night = DateTime.now().hour >= 22 || DateTime.now().hour < 6;
     final wide = widget.stats == null;
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
@@ -53,13 +72,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: Image.asset(
-              'assets/lake.webp',
-              fit: BoxFit.cover,
-              alignment: Alignment.centerRight,
-              color: night ? const Color(0xff6b76ae) : null,
-              colorBlendMode: BlendMode.modulate,
-            ),
+            child: PlaceView(widget.place,night:night),
           ),
           if (!wide)
             const Positioned.fill(
@@ -89,12 +102,12 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                 child: Semantics(
                   label: '茶々をなでる。長押しでお昼寝',
                   button: true,
-                  child: GestureDetector(
+                  child: IgnorePointer(ignoring:widget.meal!=null,child:GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: touch,
-                    onLongPress: () => play(4),
-                    onHorizontalDragEnd: (_) => play(3),
-                    child: AspectRatio(
+                    onLongPress: widget.sleeping||widget.locked?touch:() => play(4),
+                    onHorizontalDragEnd: (_) => ball(),
+                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!)):AspectRatio(
                       aspectRatio: wide ? 1.65 : 1,
                       child: RepaintBoundary(
                         child: AnimatedBuilder(
@@ -105,9 +118,15 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             double dx = 0, dy = 0;
                             bool mirror = false;
                             String note = '';
-                            if (action == 2 && dt < 3) {
+                            if(widget.sleeping){
+                              f=9;
+                              dy=.006*math.sin(t*2);
+                              note=action==5&&dt<1?'ぴくっ':'Zzz';
+                            }else if (action == 2 && dt < 3) {
                               f = dt < 1 ? 10 : 11;
                               note = dt < 1 ? 'むっ！' : 'ぷいっ';
+                            } else if(widget.locked){
+                              f=11;
                             } else if (action == 1 && dt < 1.8) {
                               f = dt < .45
                                   ? 7
@@ -142,8 +161,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                   math.cos(2 * math.pi * a);
                               f = (a * 48).floor() % 4;
                               dy = -.013 * math.sin(48 * math.pi * a).abs();
-                            } else if (p >= 24 && p < 34 ||
-                                night && p >= 11 && p < 15) {
+                            } else if (p >= 24 && p < 27) {
                               f = p >= 24 && p < 25 ? 8 : 9;
                               note = 'Zzz';
                             } else if (t % 3.7 > 3.54) {
@@ -173,6 +191,16 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                     ),
                                   ),
                                 ),
+                                if(widget.bed && f==9)
+                                  Align(alignment:const Alignment(0,.8),child:FractionallySizedBox(
+                                    widthFactor:wide ? 0.55 : 0.93,heightFactor:.32,
+                                    child:DecoratedBox(decoration:BoxDecoration(
+                                      color:const Color(0xffffe5ba),
+                                      border:Border.all(color:const Color(0xffb8734f),width:7),
+                                      borderRadius:BorderRadius.circular(80),
+                                      boxShadow:const [BoxShadow(color:Colors.black26,offset:Offset(0,4),blurRadius:4)],
+                                    )),
+                                  )),
                                 FractionallySizedBox(
                                   heightFactor: size,
                                   child: AspectRatio(
@@ -189,7 +217,8 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                             Positioned.fill(
                                               child: LayoutBuilder(
                                                 builder: (_, box) => ClipRect(
-                                                  child: OverflowBox(
+                                                  child: Stack(fit:StackFit.expand,children:[
+                                                    OverflowBox(
                                                     alignment: Alignment(
                                                       (f % 4) * 2 / 3 - 1,
                                                       (f ~/ 4) * 2 / 3 - 1,
@@ -199,10 +228,23 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                     minHeight: box.maxWidth * 4,
                                                     maxHeight: box.maxWidth * 4,
                                                     child: child,
-                                                  ),
+                                                    ),
+                                                    if(f==9&&action==5&&dt<.8)
+                                                      Transform.translate(
+                                                        offset:Offset(0,-box.maxWidth*.025*math.sin(dt*math.pi*5).abs()),
+                                                        child:ClipPath(clipper:_Ear(),child:OverflowBox(
+                                                          alignment:const Alignment(-1/3,1/3),
+                                                          minWidth:box.maxWidth*4,maxWidth:box.maxWidth*4,
+                                                          minHeight:box.maxWidth*4,maxHeight:box.maxWidth*4,
+                                                          child:Image.asset('assets/pet.webp',fit:BoxFit.fill),
+                                                        )),
+                                                      ),
+                                                  ]),
                                                 ),
                                               ),
                                             ),
+                                            if(f==9 && action==5 && dt<.9)
+                                              Positioned.fill(child:CustomPaint(painter:_Blink(dt))),
                                             if (widget.style > 0 && f != 9)
                                               Align(
                                                 alignment: tags[f],
@@ -257,7 +299,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                         ),
                       ),
                     ),
-                  ),
+                  )),
                 ),
               ),
             ],
@@ -267,7 +309,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
             bottom: 0,
             child: IconButton.filledTonal(
               tooltip: 'ボールで遊ぶ',
-              onPressed: () => play(3),
+              onPressed: widget.meal==null?ball:null,
               icon: const Icon(Icons.sports_tennis, size: 20),
             ),
           ),
@@ -341,4 +383,32 @@ class Trend extends CustomPainter {
 
   @override
   bool shouldRepaint(Trend old) => true;
+}
+
+
+class _Blink extends CustomPainter{
+  final double t;
+  _Blink(this.t);
+  @override
+  void paint(Canvas c, Size size){
+    final a=math.sin(t*math.pi*4/.9).abs();
+    c.scale(size.width/300,size.height/300);
+    for(final eye in [const Offset(100,187),const Offset(135,179)]){
+      c.save();
+      c.translate(eye.dx,eye.dy);
+      c.rotate(-.24);
+      c.drawOval(Rect.fromCenter(center:Offset.zero,width:12,height:8*a),Paint()..color=const Color(0xff301a10));
+      if(a>.55)c.drawCircle(const Offset(2,-1),1.3,Paint()..color=Colors.white);
+      c.restore();
+    }
+  }
+  @override
+  bool shouldRepaint(_Blink old)=>t!=old.t;
+}
+
+class _Ear extends CustomClipper<Path>{
+  @override
+  Path getClip(Size s)=>Path()..addOval(Rect.fromLTWH(.15*s.width,.36*s.height,.16*s.width,.2*s.height));
+  @override
+  bool shouldReclip(_Ear old)=>false;
 }

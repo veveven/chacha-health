@@ -188,7 +188,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(stepNote!=null)Padding(padding:const EdgeInsets.all(12),child:Text(stepNote!)),
     ListTile(title:const Text('1日の目標歩数'),trailing:Text('${steps.goal} 歩'),
       onTap:busy?null:()=>input('profile','stepGoal','目標歩数','歩',999999)),
-    const Padding(padding:EdgeInsets.all(12),child:Text('許可した日から、起動・復帰時に直近7日分、表示中は約1分ごとに今日の合計を更新します。連携した時計などの歩数も含む場合があります。歩数は端末内に保存し、広告には使いません。\n\n今日の自動取得分は1,000歩ごとに散歩1回・絆1個。絆3個で冒険のスタンプ1個分です。手入力と自動取得は合算しません。')),
+    const ExpansionTile(title:Text('歩数とお散歩の仕組み'),children:[Padding(padding:EdgeInsets.all(12),child:Text('許可した日から、起動・復帰時に直近7日分、表示中は約1分ごとに今日の合計を更新します。連携した時計などの歩数も含む場合があります。歩数は端末内に保存し、広告には使いません。\n\n今日の自動取得分は1,000歩ごとに散歩1回・絆1個。絆3個で冒険のスタンプ1個分です。手入力と自動取得は合算しません。')),]),
     if(profile['stepData']!=null)TextButton(onPressed:busy||syncing?null:clearSteps,child:const Text('取り込んだ歩数を削除')),
   ]);
 
@@ -865,9 +865,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ),
         ],
         const SizedBox(height: 12),
-        if(!life.gone)carePanel(),
         metrics,
         stepSummary(),
+        if(!life.gone)carePanel(),
         if (!life.gone && profile["mute"] != true) tips(),
         chart,
         checks,
@@ -1019,8 +1019,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           body: ListView(
             key: ValueKey((tab,life.mode,life.gone)),
             padding: const EdgeInsets.all(16),
-            cacheExtent: 650,
-            children: pages[tab],
+            children: [
+              Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:pages[tab]),
+            ],
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: tab,

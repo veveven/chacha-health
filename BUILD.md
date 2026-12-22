@@ -10,7 +10,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
 
-0.6 のアプリ ID は com.veveven.chacha_health.preview06 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
+0.6.1 のアプリ ID は com.veveven.chacha_health.preview061 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
 
 
 ## お世話の試用

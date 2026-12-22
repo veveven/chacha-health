@@ -1,3 +1,5 @@
+import 'places.dart';
+import 'meal.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -8,7 +10,9 @@ class Lake extends StatefulWidget {
   final int style, done;
   final bool sleeping,locked,bed;
   final ValueChanged<String>? care;
-  const Lake({this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
+  final int place;
+  final String? meal;
+  const Lake({this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -68,13 +72,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: Image.asset(
-              'assets/lake.webp',
-              fit: BoxFit.cover,
-              alignment: Alignment.centerRight,
-              color: night ? const Color(0xff6b76ae) : null,
-              colorBlendMode: BlendMode.modulate,
-            ),
+            child: PlaceView(widget.place,night:night),
           ),
           if (!wide)
             const Positioned.fill(
@@ -104,12 +102,12 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                 child: Semantics(
                   label: '茶々をなでる。長押しでお昼寝',
                   button: true,
-                  child: GestureDetector(
+                  child: IgnorePointer(ignoring:widget.meal!=null,child:GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: touch,
                     onLongPress: widget.sleeping||widget.locked?touch:() => play(4),
                     onHorizontalDragEnd: (_) => ball(),
-                    child: AspectRatio(
+                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!)):AspectRatio(
                       aspectRatio: wide ? 1.65 : 1,
                       child: RepaintBoundary(
                         child: AnimatedBuilder(
@@ -301,7 +299,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                         ),
                       ),
                     ),
-                  ),
+                  )),
                 ),
               ),
             ],
@@ -311,7 +309,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
             bottom: 0,
             child: IconButton.filledTonal(
               tooltip: 'ボールで遊ぶ',
-              onPressed: ball,
+              onPressed: widget.meal==null?ball:null,
               icon: const Icon(Icons.sports_tennis, size: 20),
             ),
           ),

@@ -1,6 +1,6 @@
 name: chacha_health
 publish_to: none
-version: 0.4.0+4
+version: 0.5.0+5
 environment:
   sdk: ^3.9.0
 dependencies:
@@ -17,3 +17,8 @@ flutter:
     - assets/pet.webp
     - assets/lake.webp
 
+    - assets/meal.webp
+    - assets/place-1.webp
+    - assets/place0.webp
+    - assets/place15.webp
+    - assets/place30.webp

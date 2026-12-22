@@ -1,3 +1,4 @@
+import 'places.dart';
 import 'care.dart';
 import 'ads.dart';
 import 'lake.dart';
@@ -108,8 +109,18 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     progress=pet.recovery(widget.data,day,petIds);
   }
   Future<void> keepPet()=>save('profile',{...profile,'care':pet.v});
+  String? meal;
+  Timer? mealEnd;
   Future<void> act(String key) async {
     if(busy||watching)return;
+    if(meal!=null)return;
+    if(const {'food','jerky','bone'}.contains(key)){
+      if(pet.asleep(DateTime.now()) || (key!='food' && pet.n(key)<1))return;
+      setState(()=>meal=key);
+      mealEnd=Timer(const Duration(milliseconds:3600),(){
+        if(mounted)setState(()=>meal=null);
+      });
+    }
     pet.act(key,DateTime.now());
     progress=pet.recovery(widget.data,day,petIds);
     await keepPet();
@@ -140,11 +151,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final sleeping=pet.asleep(DateTime.now());
     Widget button(String title,String key,IconData icon)=>TextButton.icon(
       icon:Icon(icon,size:18),label:Text(title),
-      onPressed:busy||watching||(sleeping&&key!='clean')?null:()=>act(key),
+      onPressed:busy||watching||meal!=null||(sleeping&&key!='clean')?null:()=>act(key),
     );
     return panel([
       ListTile(leading:const Icon(Icons.pets,color:green),
-        title:Text(pet.line(DateTime.now())),
+        title:Text(meal==null?pet.line(DateTime.now()):meal=='food'?'もぐもぐ…':'はむっ、かみかみ…'),
         subtitle:pet.dirty?const Text('室内トイレのお掃除が必要です'):null),
       Wrap(alignment:WrapAlignment.center,children:[
         button('散歩','walk',Icons.directions_walk),
@@ -180,6 +191,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    mealEnd?.cancel();
     timer.cancel();
     super.dispose();
   }
@@ -404,6 +416,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(pet.locked&&items.isEmpty)items.addAll(choices({}));
     final done = items.keys.where((h) => row[h] == true).length;
     final total = points(data);
+    final place=currentPlace(profile['place'] as int?,total);
     final goal = data['profile']?['goal'];
     final weight = row['weight'];
     final now = DateTime.parse(day);
@@ -520,7 +533,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           label: const Text('習慣を追加'),
         ),
     ]);
-    final lake = Lake(sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
+    final lake = Lake(place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
       style: style,
       done: done,
       stats: Column(
@@ -647,7 +660,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         chart,
         checks,
       ],
-      [checks, Lake(sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
+      [checks, Lake(place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
       [
         chart,
         const Text('直近7日間 ・ 日付を選んで修正'),
@@ -676,7 +689,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ]),
       ],
       [
-        Lake(sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
+        Lake(place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
         const SizedBox(height: 12),
         const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),
         const SizedBox(height: 12),
@@ -695,21 +708,26 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ],
         ),
         const SizedBox(height: 12),
-        Text('習慣スタンプ  $total 個'),
+        Text('背景を選ぶ　・　習慣スタンプ $total 個'),
         const SizedBox(height: 14),
         panel([
-          for (final m in {
-            0: '森の入口',
-            5: '湖畔のキャンプ',
-            15: '星空の高原',
-            30: '雪山のロッジ',
-          }.entries)
+          for(final m in places.entries)
             ListTile(
-              leading: Icon(
-                total >= m.key ? Icons.landscape : Icons.lock_outline,
-              ),
-              title: Text(m.value),
-              subtitle: Text(total >= m.key ? '到着！' : 'あと ${m.key - total} 個'),
+              enabled:total>=m.key,
+              selected:place==m.key,
+              leading:ClipRRect(borderRadius:BorderRadius.circular(9),
+                child:SizedBox(width:62,height:46,child:PlaceView(m.key))),
+              title:Text(m.value),
+              subtitle:Text(total<m.key?'あと ${m.key-total} 個':place==m.key?'今の背景':'タップして移動'),
+              trailing:Icon(total<m.key?Icons.lock_outline:place==m.key?Icons.check_circle:Icons.chevron_right),
+              onTap:busy||total<m.key?null:()async{
+                await save('profile',{...profile,'place':m.key});
+                if(mounted && profile['place']==m.key){
+                  messenger.currentState?.showSnackBar(SnackBar(
+                    duration:const Duration(seconds:2),content:Text('${m.value}に移動したよ！'),
+                    action:SnackBarAction(label:'ホーム',onPressed:()=>setState(()=>tab=0))));
+                }
+              },
             ),
         ]),
         const Text('どの習慣も1日1個。チェックを外すとスタンプも戻ります。'),

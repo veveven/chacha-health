@@ -5,6 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main(){
   testWidgets('permission, walk, repeated sync and manual fallback',(t)async{
+    t.view.physicalSize=const Size(360,800);
+    t.view.devicePixelRatio=1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
     final today=date(DateTime.now());
     final rows=<String,RowData>{today:{'steps':125}};
     var granted=false;
@@ -34,6 +38,7 @@ void main(){
     granted=true;
     await hit(find.text('歩数を自動取得'));
     expect(rows['profile']!['bond'],3);
+    expect(rows['profile']!['stepData'][today],3200);
     expect(rows['profile']!['life']['walk'],true);
     expect(rows['profile']!['care']['potty'],0);
     await hit(find.text('ホーム'));

@@ -12,7 +12,8 @@ class Lake extends StatefulWidget {
   final ValueChanged<String>? care;
   final int place;
   final String? meal;
-  const Lake({this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
+  final bool puppy;
+  const Lake({this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -107,7 +108,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                     onTap: touch,
                     onLongPress: widget.sleeping||widget.locked?touch:() => play(4),
                     onHorizontalDragEnd: (_) => ball(),
-                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!)):AspectRatio(
+                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,puppy:widget.puppy)):AspectRatio(
                       aspectRatio: wide ? 1.65 : 1,
                       child: RepaintBoundary(
                         child: AnimatedBuilder(
@@ -236,7 +237,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                           alignment:const Alignment(-1/3,1/3),
                                                           minWidth:box.maxWidth*4,maxWidth:box.maxWidth*4,
                                                           minHeight:box.maxWidth*4,maxHeight:box.maxWidth*4,
-                                                          child:Image.asset('assets/pet.webp',fit:BoxFit.fill),
+                                                          child:Image.asset(widget.puppy?'assets/puppy.webp':'assets/pet.webp',fit:BoxFit.fill),
                                                         )),
                                                       ),
                                                   ]),
@@ -247,7 +248,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                               Positioned.fill(child:CustomPaint(painter:_Blink(dt))),
                                             if (widget.style > 0 && f != 9)
                                               Align(
-                                                alignment: tags[f],
+                                                alignment: widget.puppy?puppyTags[f]:tags[f],
                                                 child: Icon(
                                                   widget.style == 1
                                                       ? Icons.local_florist
@@ -293,7 +294,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             );
                           },
                           child: Image.asset(
-                            'assets/pet.webp',
+                            widget.puppy?'assets/puppy.webp':'assets/pet.webp',
                             fit: BoxFit.fill,
                           ),
                         ),
@@ -318,6 +319,12 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
     );
   }
 
+  static const puppyTags=[
+    Alignment(-.24,.08),Alignment(-.24,.08),Alignment(-.24,.08),Alignment(-.24,.08),
+    Alignment(0,.05),Alignment(0,.05),Alignment(0,.05),Alignment(-.28,-.16),
+    Alignment(-.22,.35),Alignment.center,Alignment(0,.06),Alignment(.05,-.25),
+    Alignment(-.2,.44),Alignment(-.1,-.25),Alignment(-.2,.33),Alignment(-.25,.33),
+  ];
   static const tags = [
     Alignment(-.4, .04),
     Alignment(-.4, .04),

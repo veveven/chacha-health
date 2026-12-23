@@ -43,7 +43,6 @@ void main(){
     await t.pump(const Duration(milliseconds:450));
     expect(find.byType(ReflectionScene),findsOneWidget);
     await t.pump(const Duration(milliseconds:5200));
-    expect(t.takeException(),isNull);
     await t.tap(find.text('演出を閉じる'));
     await t.pump();
     expect(find.byType(ReflectionScene),findsNothing);

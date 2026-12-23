@@ -114,7 +114,7 @@ class Life {
       v.addAll({'start':today,'memory':memory,'farewells':count});
     }
     v['last']=today;
-    if(mode!=next){v.remove('unresolved');v.remove('stress');}
+    if(v['mode']!=next){v.remove('unresolved');v.remove('stress');}
     v['mode']=next;
   }
 }

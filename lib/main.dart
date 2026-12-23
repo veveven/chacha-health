@@ -1289,17 +1289,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         scaffoldBackgroundColor: const Color(0xfff6f6ef),
       ),
       home: Builder(
-        builder: (ctx) => life.v['reflection']==true?ReflectionScene(
-          gone:life.gone,sound:profile['nightAudio']!=false,
-          close:(){
-            if(busy)return;
-            setState((){
-              life.v['reflection']=false;
-              life.v['stress']=0;
-              tab=0;
-            });
-            keepPet();
-          }):Scaffold(
+        builder: (ctx) => Stack(fit:StackFit.expand,children:[
+          TickerMode(enabled:life.v['reflection']!=true,child:Offstage(
+            offstage:life.v['reflection']==true,child:Scaffold(
           appBar: AppBar(
             leading:lab?IconButton(tooltip:'検証終了',onPressed:widget.exitLab,icon:const Icon(Icons.close)):null,
             title: FittedBox(
@@ -1335,7 +1327,19 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                 NavigationDestination(icon: Icon(icons[i]), label: labels[i]),
             ],
           ),
-        ),
+        ))),
+          if(life.v['reflection']==true)ReflectionScene(
+          gone:life.gone,sound:profile['nightAudio']!=false,
+          close:(){
+            if(busy)return;
+            setState((){
+              life.v['reflection']=false;
+              life.v['stress']=0;
+              tab=0;
+            });
+            keepPet();
+          }),
+        ]),
       ),
     );
   }

@@ -595,6 +595,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       messenger.currentState?.showSnackBar(const SnackBar(content:Text('足あとを残したよ。ひと休みしても旅は続くよ。')));
     }
   }
+  final albumAnchor=GlobalKey();
+  void visitAlbum(){
+    setState(()=>tab=3);
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      final target=albumAnchor.currentContext;
+      if(mounted&&target!=null)Scrollable.ensureVisible(target,duration:const Duration(milliseconds:320),curve:Curves.easeOut);
+    });
+  }
   Widget album(Journey trip){
     final count=lab&&profile['galleryDemo']==true?9:trip.unlocked;
     return panel([
@@ -1204,8 +1212,12 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ),
         ],
         const SizedBox(height: 12),
-        DailyRoute(trip,busy?null:()=>collect(trip),()=>setState(()=>tab=3),[
-          busy?null:()=>input(day,'sleep','睡眠','時間',24),
+        DailyRoute(trip,busy?null:()=>collect(trip),visitAlbum,[
+          busy?null:()=>showDialog<void>(context:nav.currentContext!,builder:(ctx)=>SimpleDialog(
+            title:const Text('今日の記録'),children:[
+              SimpleDialogOption(onPressed:(){Navigator.pop(ctx);input(day,'weight','体重','kg',999);},child:const Text('体重を記録')),
+              SimpleDialogOption(onPressed:(){Navigator.pop(ctx);input(day,'sleep','睡眠','時間',24);},child:const Text('睡眠を記録')),
+            ])),
           ()=>setState(()=>tab=1),
           busy?null:()=>steps.enabled?syncSteps(recent:true):input(day,'steps','歩数','歩',999999),
         ],premium?profile['favorite']:null),
@@ -1257,7 +1269,6 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ]),
       ],
       [
-        album(trip),
         if(life.gone)modesPanel() else ...[
         Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
         const SizedBox(height: 12),
@@ -1279,6 +1290,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 12),
         ],
+        KeyedSubtree(key:albumAnchor,child:album(trip)),
         if(premium)...[
           SwitchListTile(title:const Text('限定・夜空のベッド'),value:profile['luxury']==true,
             onChanged:busy?null:(v)=>save('profile',{...profile,'luxury':v})),

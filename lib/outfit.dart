@@ -96,7 +96,7 @@ class Gear extends StatelessWidget{
       return Stack(clipBehavior:Clip.none,fit:StackFit.expand,children:[
         CustomPaint(painter:_Straps(outfit,fit,walking)),
         if(tag>0&&tag<=3&&frame!=11)Positioned(
-          left:center.dx*u-d/2,top:(center.dy+.9)*u,width:d,height:d*1.22,
+          left:center.dx*u-d/2,top:(center.dy-1.45)*u,width:d,height:d*1.22,
           child:Transform.rotate(alignment:Alignment.topCenter,
             angle:(walking ? .21:.055)*math.sin(time*(walking?9:3.4)),
             child:Image.asset('assets/charm$tag.webp',fit:BoxFit.contain,alignment:Alignment.topCenter))),

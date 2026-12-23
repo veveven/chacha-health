@@ -69,7 +69,7 @@ class _Reach extends StatelessWidget{
     // A bent elbow rises first. The palm pivots about the cuff, never its centre.
     final lift=Curves.easeInOut.transform((u*2.25).clamp(0.0,1.0));
     final extend=math.pow(u,2.6).toDouble();
-    final elbow=Offset(248-7*lift+13*extend,232+17*lift+26*extend);
+    final elbow=Offset(248-7*lift+74*extend,232+17*lift+118*extend);
     final cuff=Offset(248-17*lift+18*extend,265-29*lift+65*extend);
     final w=14+10*lift+108*extend;
     final a=-2.95+2.35*lift+.28*extend;
@@ -77,8 +77,11 @@ class _Reach extends StatelessWidget{
       Positioned.fill(child:CustomPaint(painter:_Arm(elbow,cuff,w))),
       Positioned(left:cuff.dx-w*.474,top:cuff.dy-w*1.47,width:w,height:w*1.5,
         child:Transform.rotate(alignment:const Alignment(-.052,.96),angle:a,
-          child:Image.asset('assets/hand.webp',fit:BoxFit.fill,
-            color:Color.fromRGBO(0,0,0,.77-.46*u),colorBlendMode:BlendMode.srcATop))),
+          child:ShaderMask(blendMode:BlendMode.dstIn,shaderCallback:(bounds)=>
+            const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+              colors:[Colors.white,Colors.white,Colors.transparent],stops:[0,.87,.988]).createShader(bounds),
+            child:Image.asset('assets/hand.webp',fit:BoxFit.fill,
+            color:Color.fromRGBO(0,0,0,.77-.46*u),colorBlendMode:BlendMode.srcATop)))),
     ]);
   }
 }
@@ -91,15 +94,29 @@ class _Arm extends CustomPainter{
   void paint(Canvas c,Size size){
     const shoulder=Offset(248,197);
     final p=Paint()..strokeCap=StrokeCap.round;
-    c.drawLine(shoulder,elbow,p..strokeWidth=11..color=const Color(0xff070909));
-    final r=4+w*.102;
+    // Occlude the hanging arm in the still as the sleeve comes forward.
+    c.drawPath(Path()..moveTo(239,204)..lineTo(255,200)..lineTo(258,287)
+      ..lineTo(239,284)..close(),p..color=const Color(0xff080909)..maskFilter=const MaskFilter.blur(BlurStyle.normal,1.4));
+    p.maskFilter=null;
+    final r=3+w*.123;
+    final upper=elbow-shoulder;
+    final side=Offset(-upper.dy,upper.dx)/math.max(1.0,upper.distance);
+    c.drawPath(Path()..addPolygon([shoulder+side*6,shoulder-side*6,
+      elbow-side*r,elbow+side*r],true),p..color=const Color(0xff090a0b));
+    c.drawCircle(elbow,r,p);
     final axis=cuff-elbow;
     final normal=Offset(-axis.dy,axis.dx)/math.max(axis.distance,1);
-    final path=Path()..addPolygon([elbow+normal*5,cuff+normal*r,cuff-normal*r,elbow-normal*5],true);
-    c.drawPath(path,p..shader=const LinearGradient(colors:[Color(0xff070708),Color(0xff252621),Color(0xff070907)])
-      .createShader(Rect.fromCircle(center:cuff,radius:r)));
+    final edge=cuff+axis*(r*.61/math.max(axis.distance,1));
+    final path=Path()..moveTo((elbow+normal*r).dx,(elbow+normal*r).dy)
+      ..lineTo((edge+normal*r).dx,(edge+normal*r).dy)
+      ..quadraticBezierTo(edge.dx+axis.dx*.07,edge.dy+axis.dy*.07,
+        (edge-normal*r).dx,(edge-normal*r).dy)
+      ..lineTo((elbow-normal*r).dx,(elbow-normal*r).dy)..close();
+    p.shader=const LinearGradient(colors:[Color(0xff0c0d0c),Color(0xff212221),Color(0xff070909)])
+      .createShader(path.getBounds().inflate(2));
+    c.drawPath(path,p);
     p.shader=null;
-    c.drawCircle(cuff,r,p..color=const Color(0xff121412));
+    c.drawLine(cuff-normal*r,cuff+normal*r,p..color=Colors.black26..strokeWidth=r*.22);
   }
   @override
   bool shouldRepaint(_Arm old)=>old.cuff!=cuff;

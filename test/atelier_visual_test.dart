@@ -34,6 +34,21 @@ void main(){
       for(final pup in [true,false])
         for(int i=1;i<=2;i++)SizedBox(width:255,child:Lake(sleeping:true,puppy:pup,outfit:Outfit(1,1,1,i),style:3,done:0)),
     ]);
+    Widget crop(Widget view,double width,double height,double zoom)=>SizedBox(
+      width:width,height:height,child:ClipRect(child:OverflowBox(
+        minWidth:zoom,maxWidth:zoom,minHeight:zoom*.66,maxHeight:zoom*.66,
+        child:Center(child:view))));
+    await render('collection',[
+      for(final pup in [true,false])
+        for(int i=1;i<=3;i++)crop(Lake(puppy:pup,outfit:Outfit(i==1?1:2),style:i,done:0),340,276,460),
+      for(final pup in [true,false])
+        for(int i=1;i<=2;i++)SizedBox(width:510,height:190,child:ClipRect(child:FittedBox(fit:BoxFit.cover,
+          alignment:const Alignment(0,.72),child:SizedBox(width:400,height:264,child:WalkFrame(0,1.84,i==2?3:1,const ColoredBox(color:Color(0xffebe4d6)),outfit:Outfit(i,i,i),puppy:pup))))),
+      for(final pup in [true,false])
+        for(int i=1;i<=2;i++)SizedBox(width:255,height:160,child:ClipRect(child:OverflowBox(
+          alignment:Alignment.bottomCenter,minWidth:376,maxWidth:376,minHeight:228,maxHeight:228,
+          child:Lake(sleeping:true,puppy:pup,outfit:Outfit(1,1,1,i),style:3,done:0)))),
+    ]);
     await render('hallway',[for(final t in [2.0,4.0,6.8,8.4,9.6,11.5])
       SizedBox(width:340,height:604,child:ThresholdScene(t,false))]);
     await t.pumpWidget(const SizedBox());

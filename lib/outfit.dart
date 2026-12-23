@@ -39,7 +39,7 @@ Rig rig(bool pup,int f){
     if(f==16||f==19)return pup?r(29,65,47,64,60,32,68,38,69,79):r(32,57,43,56,48,30,60,35,60,73);
     return pup?r(27,76,44,60,46,43,57,35,66,71):r(26,75,42,58,40,41,56,34,66,69);
   }
-  if(f<4)return pup?r(27,58,44,57,54,31,63,37,65,72):r(26,56,41,53,51,34,61,40,63,69);
+  if(f<4)return pup?r(30,58,44,57,52,32,63,37,65,72):r(30,56,41,53,49,34,61,40,63,69);
   if(f==7)return pup?r(30,43,45,44,58,23,65,34,55,64):r(23,40,38,41,49,23,58,35,51,61);
   if(f==8)return pup?r(20,63,36,69,53,58,65,49,64,79):r(24,63,38,66,54,51,64,48,67,76);
   if(f==11)return pup?r(34,45,54,37,75,44,55,48,55,72):r(43,45,58,39,72,42,57,48,57,70);
@@ -48,7 +48,7 @@ Rig rig(bool pup,int f){
   if(f==14)return pup?r(43,64,59,60,72,39,74,35,84,64):r(30,59,44,58,54,37,60,33,67,64);
   if(f==15)return pup?r(27,72,44,75,63,64,72,48,75,75):r(31,69,48,71,64,54,75,48,77,75);
   if(f==10)return pup?r(36,45,54,53,70,45,72,43,68,69):r(24,47,34,53,50,41,60,40,61,66);
-  return pup?r(35,48,55,56,74,48,73,49,70,78):r(22,48,34,52,52,45,60,39,62,66);
+  return pup?r(35,48,55,56,74,48,73,49,70,78):r(23,49,35,52,50,44,60,39,62,66);
 }
 
 void strap(Canvas c,Path path,int tier,double width){
@@ -121,6 +121,18 @@ class _Straps extends CustomPainter{
     final path=Path()..moveTo(a.dx,a.dy)..quadraticBezierTo(
       m.dx*2-(a.dx+b.dx)/2,m.dy*2-(a.dy+b.dy)/2,b.dx,b.dy);
     strap(c,path,gear.band,gear.band==0?3.1:4.9);
+    if(gear.band!=0){
+      final tangent=path.computeMetrics().first.getTangentForOffset(4);
+      if(tangent!=null){
+        c.save();
+        c.translate(tangent.position.dx,tangent.position.dy);
+        c.rotate(math.atan2(tangent.vector.dy,tangent.vector.dx));
+        c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-1.65,-2.7,3.3,5.4),const Radius.circular(.7)),
+          p..color=brass..strokeWidth=.82..style=PaintingStyle.stroke);
+        p.style=PaintingStyle.fill;
+        c.restore();
+      }
+    }
     c.drawCircle(m,2.15,p..color=const Color(0xff845621));
     c.drawCircle(m,1.55,p..color=brass);
     c.drawCircle(m+const Offset(-.4,-.4),.65,p..color=Colors.white);

@@ -214,7 +214,7 @@ class _Scene extends CustomPainter {
     c.drawOval(Rect.fromCenter(center:Offset(neck.dx+18,224),width:126,height:14),p..color=Colors.black26);
     final end=Offset.lerp(const Offset(410,54),neck,_ease(t/.42))!;
     final leash=Path()..moveTo(406,42)..quadraticBezierTo(
-      318,125+12*math.sin(t*5),end.dx,end.dy);
+      end.dx+40,end.dy-64+8*math.sin(t*5),end.dx,end.dy);
     strap(c,leash,lead,lead==0?4:6);
     c.drawCircle(end,4,p..style=PaintingStyle.stroke..color=brass..strokeWidth=2);
     p.style=PaintingStyle.fill;

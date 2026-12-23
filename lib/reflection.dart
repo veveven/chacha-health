@@ -1,3 +1,4 @@
+import 'threshold.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -47,13 +48,12 @@ class _ReflectionScene extends State<ReflectionScene> with SingleTickerProviderS
             const EchoWall());
         }
         double fade(double start,double duration)=>((t-start)/duration).clamp(0.0,1.0);
-        final hall=fade(0,2)*(1-fade(8,2));
-        final face=reduce?0.0:fade(10.3,3.5)*(1-fade(14.6,.55));
-        final message=t<2?'':t<5?'……まだ、そこにいるの？':t<7.4?'あの手の音、覚えてる。':
-          t<9.5?'やめてって、言ったのに。':t<10.6?'':t<12.8?'縺薙ｏ縺…　こ わ い':t<15?'うしろ。':
+        final face=reduce?0.0:fade(11.9,1.6)*(1-fade(14.6,.55));
+        final message=t<2?'':t<5?'……まだ、そこにいるの？':t<7.4?'……開けないで。':
+          t<9.5?'やめてって、言ったのに。':t<10.6?'':t<12.8?'縺薙ｏ縺…　こ わ い':t<15?'みつけた。':
           widget.gone?'':'もう、その手を近づけないで。';
         return Stack(fit:StackFit.expand,children:[
-          Opacity(opacity:hall,child:Image.asset('assets/hall.webp',fit:BoxFit.cover)),
+          ThresholdScene(t,reduce),
           Opacity(opacity:face,child:Image.asset('assets/visitor.webp',fit:BoxFit.cover)),
           if(!reduce)CustomPaint(painter:_Damage((t*9).floor(),t>11&&t<14)),
           SafeArea(child:Column(children:[

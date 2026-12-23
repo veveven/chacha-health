@@ -19,6 +19,7 @@ class Care {
         continue;
       }
       if(n('debt')>0 && d.minute<25) add('debt',-1);
+      v['apart']=min(960,n('apart')+1);
       for(final key in ['food','walk','play','snack','potty']){
         add(key,1);
       }
@@ -37,6 +38,11 @@ class Care {
   }
   int n(String k)=>v[k]??0;
   void add(String k,int amount)=>v[k]=n(k)+amount;
+  int get loneliness=>(n('apart')*100~/720).clamp(0,100);
+  int get hunger=>(n('food')*100~/480).clamp(0,100);
+  bool get lonely=>loneliness>=50;
+  List<int> recent(DateTime now)=>List<int>.from(v['treatTimes']??[])
+    .where((ms)=>ms>now.millisecondsSinceEpoch-4*hour&&ms<=now.millisecondsSinceEpoch).toList();
   bool get dirty=>v['dirty']==true;
   bool get locked=>v['locked']==true;
   bool get bed=>v['bed']==true;
@@ -72,6 +78,9 @@ class Care {
   String line(DateTime d){
     if(asleep(d))return 'すぅ… すぅ…';
     if(n('until')>n('tick'))return v['line'];
+    if(loneliness>=90)return 'さみしかったな… 少しそばにいてくれる？';
+    if(hunger>=85)return 'おなかぺこぺこ。ごはんが食べたいよ。';
+    if(lonely)return locked?'さみしいな… そばにいてほしい。':'さみしいな。もっと遊んでほしいな。';
     if(dirty)return 'おうちでしちゃった…お掃除してほしいな。';
     if(locked)return '今は遊びたくないよ…';
     if(n('potty')>=400)return 'もう我慢できないよ。お外に行こう！';
@@ -85,6 +94,14 @@ class Care {
     return n('debt')>0?'ふぁ〜、まだちょっと眠いな。':'今日は何して過ごそうか？';
   }
   void act(String key,DateTime now){
+    if(key=='stay'){
+      v['apart']=0;
+      v['play']=0;
+      say('隣にいてくれて、ほっとしたよ。');
+      return;
+    }
+    if(key=='play'&&!locked||key=='walk')v['apart']=0;
+    if(key=='food'||key=='clean'&&dirty)v['apart']=max(0,n('apart')-180);
     if(key=='wake'){
       v.remove('forceSleep');
       v['awake']=now.millisecondsSinceEpoch+5*60000;
@@ -101,8 +118,9 @@ class Care {
       v['food']=0;mood(8);say('ごちそうさま！');
     }else if(key=='jerky'||key=='bone'){
       if(n(key)<1)return;
+      v['treatTimes']=[...recent(now),now.millisecondsSinceEpoch];
       add(key,-1);v['snack']=0;v['food']=max(0,n('food')-60);
-      mood(5);say('おいしかった！');
+      mood(5);say(recent(now).length>=2?'おやつはもう十分だよ。':'おいしかった！');
     }
   }
   void reward(String key){

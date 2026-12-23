@@ -23,10 +23,18 @@ class Life {
   String get mode=>v['mode'];
   bool get gone=>v['gone']==true;
   bool get unlocked=>n('farewells')>0;
-  bool get sick=>mode=='life' && !gone && v['sick']==true;
+  bool get upset=>!gone&&v['upset']==true;
+  bool get sick=>upset||mode=='life'&&!gone&&v['sick']==true;
+  int get fear=>v['unresolved']==true?100:(n('stress')*100~/6).clamp(0,100);
+  void settle(int now){
+    if(now-n('lastRough')>45000&&!gone&&v['reflection']!=true)v['stress']=0;
+  }
+  void snack(int count){
+    if(!gone&&count>=3)v['upset']=true;
+  }
   int get days=>n('days');
   bool get senior=>mode=='life'&&days>=132;
-  bool get afraid=>mode=='life'&&!gone&&(n('stress')>=4||v['unresolved']==true);
+  bool get afraid=>!gone&&(n('stress')>=4||v['unresolved']==true);
   bool get darkEnding=>gone&&v['unresolved']==true;
   bool get puppy=>mode!='forever' && days<24;
   String get age=>mode=='forever'?'成犬': '${days~/12}歳${days%12}か月';
@@ -34,11 +42,11 @@ class Life {
   String get label=>mode=='forever'?'茶々 ・ 成犬（年齢固定）':'茶々　$age ・ $stage';
   int get limit=>math.max(1,360-n('lost'));
   void disturb(int now){
-    if(mode!='life'||gone||v['reflection']==true)return;
+    if(gone||v['reflection']==true)return;
     final last=n('lastRough');
     if(now-last>45000||now<last)v['stress']=0;
     v['lastRough']=now;
-    v['stress']=n('stress')+1;
+    v['stress']=math.min(mode=='life'?6:5,n('stress')+1);
     if(n('stress')>=6){
       v['reflection']=true;
       v['unresolved']=true;
@@ -70,7 +78,7 @@ class Life {
       final int health=v['health']??90;
       final next=(health+delta).clamp(0,100);
       v['health']=next;
-      if(sick){
+      if(v['sick']==true){
         if(next>=65){
           v['sick']=false;
           v['critical']=false;
@@ -98,6 +106,8 @@ class Life {
   }
   void treat(){
     if(!sick)return;
+    v.remove('upset');
+    if(mode!='life'||v['sick']!=true)return;
     v['health']=85;
     v['critical']=false;
     v['sick']=false;

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 const habitStore=MethodChannel('chacha/habits');
 const periods=['朝','昼','晩','いつでも'];
-int habitLimit(Map profile)=>5+(profile['adSlot']==true?1:0)+(profile['paidSlots']==true?5:0);
+int habitLimit(Map profile)=>profile['paidSlots']==true?12:profile['adSlot']==true?6:5;
 String periodOf(Map p,String id)=>p['periods']?[id]??'いつでも';
 bool sameHabit(Map<String,String> items,Map p,String? id,String name,String period)=>
   items.entries.any((e)=>e.key!=id&&e.value.trim()==name.trim()&&periodOf(p,e.key)==period);
@@ -23,3 +23,15 @@ const worldTips=[
   'WHOが挙げる身体活動のひとつは歩くこと。今日は遠くまで行かず、近くをのんびり散歩するのもいいね。',
   '英国のNHSは、野菜の缶詰を選ぶとき、砂糖や塩が加えられていないものを勧めているよ。',
 ];
+
+
+(int,int) recordedRate(Map journal, Iterable<String> dates, String id) {
+  int done=0, tracked=0;
+  for(final day in dates){
+    final row=journal[day];
+    if(row==null || !((row['targets'] as List?)?.contains(id)??row.containsKey(id)))continue;
+    tracked++;
+    if(row[id]==true)done++;
+  }
+  return (done,tracked);
+}

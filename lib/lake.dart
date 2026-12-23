@@ -14,7 +14,8 @@ class Lake extends StatefulWidget {
   final int place;
   final String? meal;
   final bool puppy;
-  const Lake({this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
+  final bool premium,luxury;
+  const Lake({this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -113,6 +114,8 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                   child: IgnorePointer(ignoring:widget.meal!=null,child:GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: touch,
+                    onDoubleTap: widget.premium && !widget.sleeping && !widget.locked && !napping
+                      ? ()=>play(6) : null,
                     onLongPress: widget.sleeping||widget.locked?touch:() => play(4),
                     onHorizontalDragEnd: (_) => ball(),
                     child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,puppy:widget.puppy)):AspectRatio(
@@ -135,6 +138,12 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                               note = dt < 1 ? 'むっ！' : 'ぷいっ';
                             } else if(widget.locked){
                               f=11;
+                            } else if (action == 6 && dt < 2.1) {
+                              final phase=(dt%.7)/.7;
+                              f=phase<.2?12:phase<.8?7:6;
+                              mirror=dt>=.7&&dt<1.4;
+                              dy=-.14*math.sin(math.pi*phase);
+                              note='大好き！';
                             } else if (action == 1 && dt < 1.8) {
                               f = dt < .45
                                   ? 7
@@ -201,12 +210,12 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                     ),
                                   ),
                                 ),
-                                if(widget.bed && f==9)
+                                if((widget.bed||widget.luxury) && f==9)
                                   Align(alignment:const Alignment(0,.8),child:FractionallySizedBox(
                                     widthFactor:wide ? 0.55 : 0.93,heightFactor:.32,
                                     child:DecoratedBox(decoration:BoxDecoration(
-                                      color:const Color(0xffffe5ba),
-                                      border:Border.all(color:const Color(0xffb8734f),width:7),
+                                      color:widget.luxury?const Color(0xff9594df):const Color(0xffffe5ba),
+                                      border:Border.all(color:widget.luxury?const Color(0xff3f477c):const Color(0xffb8734f),width:7),
                                       borderRadius:BorderRadius.circular(80),
                                       boxShadow:const [BoxShadow(color:Colors.black26,offset:Offset(0,4),blurRadius:4)],
                                     )),
@@ -264,10 +273,10 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                               Align(
                                                 alignment: widget.puppy?puppyTags[f]:tags[f],
                                                 child: Icon(
-                                                  widget.style == 1
+                                                  widget.style==3?Icons.diamond:widget.style == 1
                                                       ? Icons.local_florist
                                                       : Icons.star_rounded,
-                                                  color: widget.style == 1
+                                                  color: widget.style==3?Colors.cyanAccent:widget.style == 1
                                                       ? Colors.pinkAccent
                                                       : Colors.amber,
                                                   size: wide ? 24 : 18,

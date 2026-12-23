@@ -174,7 +174,7 @@ class WalkFrame extends StatelessWidget {
           child:Image.asset(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),fit:BoxFit.fill,gaplessPlayback:true),
         )))),
       if(tag>0&&depth<.3)
-        Positioned(left:neck.dx-9,top:neck.dy-7,child:Icon(tag==1?Icons.local_florist:Icons.star_rounded,size:17,color:tag==1?Colors.pinkAccent:Colors.amber)),
+        Positioned(left:neck.dx-9,top:neck.dy-7,child:Icon(tag==3?Icons.diamond:tag==1?Icons.local_florist:Icons.star_rounded,size:17,color:tag==3?Colors.cyanAccent:tag==1?Colors.pinkAccent:Colors.amber)),
       Positioned.fill(child:CustomPaint(painter:_Powder(t,Offset(x,y),ball,snow,depth,spray))),
       Positioned(top:12,left:12,child:DecoratedBox(
         decoration:BoxDecoration(color:const Color(0xfafffdf6),borderRadius:BorderRadius.circular(18)),

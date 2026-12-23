@@ -43,7 +43,7 @@ class Meal extends StatelessWidget {
                     style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold,color:Color(0xff66452c)))))),
           ]);
         },
-        child:coat(puppy?'assets/puppy-meal.webp':'assets/meal.webp',senior:senior,sick:sick),
+        child:coat(puppy?'assets/puppy-meal.webp':'assets/meal.webp',band:outfit.band,senior:senior,sick:sick),
       )),
   );
 }

@@ -1,3 +1,4 @@
+import 'wellness.dart';
 import 'atelier.dart';
 import 'outfit.dart';
 import 'journey.dart';
@@ -123,6 +124,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(busy)return;
     mealEnd?.cancel();
     setState((){
+      if(lab&&id=='健康記録の見本'){
+        for(int i=0;i<180;i++){
+          widget.data[dayOffset(day,i)]={'weight':(648+i~/6+(i*5)%7)/10,'steps':3400+(i*1379)%5500,'sleep':6+(i*7)%10/4};
+        }
+        tab=2;
+        return;
+      }
       meal=null;
       final now=DateTime.now().millisecondsSinceEpoch;
       final v=life.v;
@@ -160,7 +168,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   Widget labMenu()=>PopupMenuButton<String>(
     tooltip:'検証項目',icon:const Icon(Icons.science_outlined),
     onSelected:preset,itemBuilder:(_)=>[
-      for(final item in ['子犬','成犬','シニア','睡眠','病気','不機嫌','トイレ','ストレス限界直前','生存時の演出','通常のお別れ','お別れ時の演出','さみしい','空腹','おやつ注意','食べすぎ','絵はがき全開放'])
+      for(final item in ['健康記録の見本','子犬','成犬','シニア','睡眠','病気','不機嫌','トイレ','ストレス限界直前','生存時の演出','通常のお別れ','お別れ時の演出','さみしい','空腹','おやつ注意','食べすぎ','絵はがき全開放'])
         PopupMenuItem(value:item,child:Text(item))
     ]);
   bool get lab=>widget.exitLab!=null;
@@ -247,12 +255,12 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final int selected=profile['tag']??0;
     return selected==3&&!premium?0:selected;
   }
-  Widget slotOptions(int count)=>ExpansionTile(
-    title:Text('習慣の登録枠　$count / ${habitLimit(profile)}'),
-    subtitle:const Text('無料5枠 ・ 広告で6枠 ・ 買い切りで12枠'),
+  Widget slotOptions(int count,{bool review=false})=>ExpansionTile(
+    title:Text(review?'期間を比較する ・ プレミアム':'習慣の登録枠　$count / ${habitLimit(profile)}'),
+    subtitle:Text(review?'体重・睡眠・歩数の平均を前の同じ日数と比較。買い切りで利用できます。':'無料5枠 ・ 広告で6枠 ・ 買い切りで12枠'),
     onExpansionChanged:(open){if(open)checkStore();},
     children:[
-      if(!premium)ListTile(title:const Text('テスト広告を見て1枠追加'),
+      if(!premium&&!review)ListTile(title:const Text('テスト広告を見て1枠追加'),
         subtitle:const Text('この端末で1回限り'),
         trailing:profile['adSlot']==true?const Icon(Icons.check_circle,color:green):
           TextButton(onPressed:busy||watching?null:()=>earn('slot'),child:Text(watching?'読込中':'広告を見る'))),
@@ -266,7 +274,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         }),
         trailing:storeStatus=='ready'&&profile['paidSlots']!=true?
           TextButton(onPressed:busy?null:buySlots,child:Text(storePrice??'価格を確認')):null),
-      const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('広告視聴なしで合計12枠。旅の表紙選択、限定の部屋・ダイヤ・夜空の4点・よろこびジャンプと、記録日の習慣別達成率が使えます。')),
+      const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('健康記録の期間比較と習慣12枠。旅の表紙選択、限定の部屋・ダイヤ・夜空の4点・よろこびジャンプと、記録日の習慣別達成率が使えます。')),
       TextButton(onPressed:checkStore,child:const Text('購入状況を確認・復元')),
     ]);
   bool syncing=false;
@@ -715,7 +723,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     ]);
   }
   int tab = 0;
-  int range = 7;
+  int historyBack = 0;
   bool busy = false;
   String day = date(DateTime.now());
   late final Timer timer;
@@ -769,21 +777,37 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     num limit,
   ) async {
     String val = widget.data[key]?[field]?.toString() ?? '';
+    final prev=field=='weight'?previousDate(widget.data,key):null;
+    final num? seed=widget.data[prev]?['weight']??profile['initial'];
+    int revision=0;
     String? error;
     final result = await showDialog<String>(
       context: nav.currentContext!,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, refresh) => AlertDialog(
-          title: Text(title),
-          content: TextFormField(
+          scrollable:true,
+          title: Text(key=='profile'?title:'$title　${shortDate(key)}'),
+          content:Column(mainAxisSize:MainAxisSize.min,children:[TextFormField(
+            key:ValueKey(revision),
             initialValue: val,
             autofocus: true,
             onChanged: (s) => val = s.trim(),
-            keyboardType: TextInputType.numberWithOptions(
+            keyboardType: field=='sleep'?TextInputType.datetime:TextInputType.numberWithOptions(
               decimal: field != 'steps' && field != 'stepGoal' && field != 'years',
             ),
-            decoration: InputDecoration(suffixText: unit, errorText: error),
+            decoration: InputDecoration(suffixText:unit,errorText:error,helperText:field=='sleep'?'7時間30分 → 7:30 または 7.5':null),
           ),
+          if(field=='weight')...[
+            if(seed!=null)TextButton(onPressed:()=>refresh((){val=seed.toString();revision++;error=null;}),
+              child:Text('${prev==null?"開始時":shortDate(prev)} の ${seed}kg を使う')),
+            Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+              for(final offset in [-1,1])OutlinedButton(onPressed:(){
+                final base=parseEntry(field,val)??(val.isEmpty?seed:null);
+                if(base==null){refresh(()=>error='体重を入力してください');return;}
+                refresh((){val=(((base*10).round()+offset)/10).clamp(.1,999).toStringAsFixed(1);revision++;error=null;});
+              },child:Text(offset<0?'−0.1':'+0.1')),
+            ]),
+          ]]),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -795,7 +819,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             ),
             FilledButton(
               onPressed: () {
-                final x = num.tryParse(val);
+                final x = parseEntry(field,val);
                 if (x == null ||
                     !x.isFinite ||
                     (field == 'years' && (x is! int || x<18)) || (field == 'height' && x < 50) ||
@@ -806,7 +830,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                   refresh(() => error = '入力値を確認してください');
                   return;
                 }
-                Navigator.pop(ctx, val);
+                Navigator.pop(ctx, x.toString());
               },
               child: const Text('保存'),
             ),
@@ -1011,67 +1035,17 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final trip=Journey(day,profile,row,done,steps.display(day,row['steps'])??0,steps.goal);
     final total = points(data)+steps.bonus;
     final place=premium&&profile['place']==-2?-2:currentPlace(profile['place'] as int?,total);
-    final goal = data['profile']?['goal'];
-    final weight = row['weight'];
+
     final now = DateTime.parse(day);
-    final week = List.generate(
-      7,
-      (i) => date(DateTime(now.year, now.month, now.day - i)),
-    );
-    final style = collar;
-    final dates = List.generate(
-      range,
-      (i) => date(DateTime(now.year, now.month, now.day - range + 1 + i)),
-    );
-    final vals = dates
-        .map((d) => (data[d]?['weight'] as num?)?.toDouble())
-        .toList();
-    final chart = panel([
-      ListTile(
-        title: const Text(
-          '体重の推移',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        trailing: DropdownButton<int>(
-          value: range,
-          underline: const SizedBox(),
-          items: [
-            for (final n in [7, 30])
-              DropdownMenuItem(value: n, child: Text('過去$n日間')),
-          ],
-          onChanged: (v) => setState(() => range = v!),
-        ),
-      ),
-      if (vals.every((v) => v == null))
-        const Padding(
-          padding: EdgeInsets.only(bottom: 20),
-          child: Text('体重を記録するとここに表示されます'),
-        )
-      else
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 16, 12),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 84,
-                width: double.infinity,
-                child: CustomPaint(painter: Trend(vals)),
-              ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(left: 34),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    for (final i in [0, range ~/ 2, range - 1])
-                      Text(dates[i].substring(5).replaceAll('-', '/')),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-    ]);
+    final week=List.generate(7,(i)=>dayOffset(day,historyBack+i));
+    final style=collar;
+    final dashboard=WeightCard(data,day,Series(data,steps,day,7,'weight'),
+      busy?null:()=>input(day,'weight','体重','kg',999),
+      busy?null:()=>input('profile','goal','目標体重','kg',999),
+      ()=>setState(()=>tab=2));
+    final chart=panel([Review(data,steps,day,premium,(d,f){
+      if(!busy)input(d,f,fields[f]!,f=='weight'?'kg':f=='steps'?'歩':'時間',f=='weight'?999:f=='steps'?999999:24);
+    })]);
     final checks = panel([
       if(pet.locked)ListTile(
         title:const Text('茶々と仲直りしよう'),
@@ -1136,48 +1110,6 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final lake = Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,
       style: style,
       done: done,
-      stats: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '今日の体重',
-            style: TextStyle(
-              color: green,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-          FittedBox(
-            child: Text(
-              weight == null ? '― kg' : '$weight kg',
-              style: const TextStyle(
-                fontSize: 36,
-                color: green,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          InkWell(
-            onTap: () => input('profile', 'goal', '目標体重', 'kg', 999),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Text(goal == null ? '＋ 目標を設定' : '目標 $goal kg'),
-            ),
-          ),
-          if (goal != null && weight != null)
-            Text('差 ${(weight - goal).abs().toStringAsFixed(1)} kg'),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: green,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
-            onPressed: busy
-                ? null
-                : () => input(day, 'weight', '体重', 'kg', 999),
-            child: Text(weight == null ? '＋ 記録する' : '記録を編集'),
-          ),
-        ],
-      ),
     );
     Widget tile(
       String field,
@@ -1253,6 +1185,19 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     );
     final pages = <List<Widget>>[
       [
+        dashboard,
+        metrics,
+        const SizedBox(height: 12),
+        DailyRoute(trip,busy?null:()=>collect(trip),visitAlbum,[
+          busy?null:()=>showDialog<void>(context:nav.currentContext!,builder:(ctx)=>SimpleDialog(
+            title:const Text('今日の記録'),children:[
+              SimpleDialogOption(onPressed:(){Navigator.pop(ctx);input(day,'weight','体重','kg',999);},child:const Text('体重を記録')),
+              SimpleDialogOption(onPressed:(){Navigator.pop(ctx);input(day,'sleep','睡眠','時間',24);},child:const Text('睡眠を記録')),
+            ])),
+          ()=>setState(()=>tab=1),
+          busy?null:()=>steps.enabled?syncSteps(recent:true):input(day,'steps','歩数','歩',999999),
+        ],premium?profile['favorite']:null),
+        stepSummary(),
         if(life.gone)modesPanel() else ...[
           Text(life.label,style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
           const SizedBox(height:6),
@@ -1265,26 +1210,15 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             },child:const Text('無料で治療')),
           ),
         ],
-        const SizedBox(height: 12),
-        DailyRoute(trip,busy?null:()=>collect(trip),visitAlbum,[
-          busy?null:()=>showDialog<void>(context:nav.currentContext!,builder:(ctx)=>SimpleDialog(
-            title:const Text('今日の記録'),children:[
-              SimpleDialogOption(onPressed:(){Navigator.pop(ctx);input(day,'weight','体重','kg',999);},child:const Text('体重を記録')),
-              SimpleDialogOption(onPressed:(){Navigator.pop(ctx);input(day,'sleep','睡眠','時間',24);},child:const Text('睡眠を記録')),
-            ])),
-          ()=>setState(()=>tab=1),
-          busy?null:()=>steps.enabled?syncSteps(recent:true):input(day,'steps','歩数','歩',999999),
-        ],premium?profile['favorite']:null),
         if(!life.gone)carePanel(),
-        metrics,
-        stepSummary(),
+
         if (!life.gone && !life.afraid && !life.sick && profile["mute"] != true) tips(),
-        chart,
         checks,
       ],
       [checks, if(!life.gone)Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,style: style, done: done)],
       [
         chart,
+        if(!premium)panel([slotOptions(items.length,review:true)]),
         if(premium)panel([
           ExpansionTile(title:const Text('習慣別の達成率 ・ 直近30日'),
             subtitle:const Text('習慣を記録した日のうち、その項目があった日を集計'),
@@ -1297,7 +1231,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               }),
             ]),
         ]),
-        const Text('直近7日間 ・ 日付を選んで修正'),
+        Row(children:[
+          IconButton(tooltip:'前の7日間',onPressed:()=>setState(()=>historyBack+=7),icon:const Icon(Icons.chevron_left)),
+          Expanded(child:Text('${week.last} 〜 ${shortDate(week.first)}',textAlign:TextAlign.center)),
+          IconButton(tooltip:'次の7日間',onPressed:historyBack==0?null:()=>setState(()=>historyBack-=7),icon:const Icon(Icons.chevron_right)),
+        ]),
+        if(historyBack>0)TextButton(onPressed:()=>setState(()=>historyBack=0),child:const Text('今日に戻る')),
+        const Text('日付を選んで修正'),
         panel([
           for (final d in week)
             Builder(
@@ -1451,7 +1391,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             value:profile['nightAudio']!=false,onChanged:busy?null:(v)=>save('profile',{...profile,'nightAudio':v})),
         ]),
         const Text(
-          '睡眠は手入力です。睡眠は7時間30分なら7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
+          '睡眠は手入力です。睡眠は7時間30分なら7:30 または 7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
         ),
       ],
     ];

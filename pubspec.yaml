@@ -1,6 +1,6 @@
 name: chacha_health
 publish_to: none
-version: 0.9.8+19
+version: 0.9.9+20
 environment:
   sdk: ^3.9.0
 dependencies:
@@ -19,7 +19,6 @@ flutter:
     - assets/charm3.webp
     - assets/nest1.webp
     - assets/nest2.webp
-    - assets/hand.webp
     - assets/letters.webp
     - assets/hall.webp
     - assets/visitor.webp

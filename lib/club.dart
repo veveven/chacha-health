@@ -5,6 +5,18 @@ import 'package:flutter/services.dart';
 import 'wellness.dart' show dayOffset;
 
 typedef RecordMap=Map<String,dynamic>;
+const _vault=MethodChannel('chacha/club');
+Future<RecordMap> readClub(String text)async{
+  final json=await _vault.invokeMethod<String>('read',text);
+  return jsonDecode(json!) as RecordMap;
+}
+Future<RecordMap> storeClub(RecordMap row)async{
+  if(row['club']==null)return row;
+  final copy={...row}..remove('club');
+  final box=await _vault.invokeMethod<String>('save',jsonEncode(row['club']));
+  if(box==null||box.isEmpty)throw StateError('Club storage unavailable');
+  return {...copy,'clubBox':box};
+}
 final _cipher=AesGcm.with256bits();
 Future<String> invite()async=>'CC1-${base64UrlEncode(await (await _cipher.newSecretKey()).extractBytes())}';
 SecretKey _key(String invite){
@@ -171,7 +183,7 @@ class _ClubState extends State<ClubPage>{
           ButtonSegment(value:false,label:Text('会員')),ButtonSegment(value:true,label:Text('トレーナー'))],
           selected:{trainer},onSelectionChanged:(s)=>setState(()=>trainer=s.first)),
         const SizedBox(height:12),
-        const Text('端末間でコードを手渡しする方式です。自動同期はありません。記録と連携用の鍵はこの端末に保存されます。端末ロックを使い、共用端末では利用しないでください。'),
+        const Text('端末間でコードを手渡しする方式です。自動同期はありません。連携データは端末内で暗号化します。試用中は架空のデータを使ってください。端末ロックを使い、共用端末では利用しないでください。'),
         if(trainer)...[
           const SizedBox(height:14),
           FilledButton.icon(onPressed:()=>run(add),icon:const Icon(Icons.person_add_alt),label:const Text('会員を追加')),

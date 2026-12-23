@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:chacha_health/program.dart';
 import 'package:chacha_health/main.dart';
 import 'package:chacha_health/habit_options.dart';
@@ -7,6 +8,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('club data is not stored as plain profile fields',()async{
+    const channel=MethodChannel('chacha/club');
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    String? encoded;
+    messenger.setMockMethodCallHandler(channel,(call)async{
+      if(call.method=='save'){encoded=call.arguments;return 'sealed';}
+      return encoded;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(channel,null));
+    final profile=<String,dynamic>{'club':{'secret':'test'},'years':40};
+    final stored=await storeClub(profile);
+    expect(stored,{'clubBox':'sealed','years':40});
+    expect(await readClub(stored['clubBox']),profile['club']);
+  });
   const d='2026-12-24';
   final p=<String,dynamic>{'height':165,'years':44,'initial':67,'goal':55,'autoFood':true,'autoMove':true};
   test('menus are optional, separate from personal slots and rotate',(){

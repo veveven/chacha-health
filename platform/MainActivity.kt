@@ -1,6 +1,14 @@
 package com.veveven.chacha_health
 
 import android.app.Activity
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.os.Build
 import android.os.Bundle
 import android.os.ext.SdkExtensions
@@ -36,8 +44,45 @@ class MainActivity : FlutterFragmentActivity() {
         reply?.success(if (permission in granted) "ok" else "denied")
     }
 
+    private fun clubStorage(text: String, saving: Boolean): String {
+        val alias = "chacha.club.v1"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = store.getKey(alias, null) as? SecretKey ?: run {
+            check(saving)
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(KeyGenParameterSpec.Builder(alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build())
+            generator.generateKey()
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        if (saving) {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            check(cipher.iv.size == 12)
+            return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
+        }
+        val raw = Base64.decode(text, Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 0, 12))
+        return String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8)
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/club")
+            .setMethodCallHandler { call, reply ->
+                lifecycleScope.launch {
+                    try {
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            clubStorage(call.arguments as String, call.method == "save")
+                        }
+                        reply.success(result)
+                    } catch (_: Exception) {
+                        reply.error("storage", "Club storage unavailable", null)
+                    }
+                }
+            }
         MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/night")
             .setMethodCallHandler { call, reply ->
                 silence()

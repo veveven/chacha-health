@@ -69,6 +69,15 @@ Future<void> main() async {
         row['day'] as String:
             jsonDecode(row['body'] as String) as Map<String, dynamic>,
     };
+    if(data['profile']?['clubBox']!=null){
+      final p=data['profile']!;
+      try{
+        p['club']=await readClub(p['clubBox']);
+        p.remove('clubBox');
+      }catch(_){
+        // Leave the sealed data intact. Other health records stay accessible.
+      }
+    }
     final cached=data.remove('_tips');
     TipBook book;
     String? checked;
@@ -84,9 +93,10 @@ Future<void> main() async {
     },checked:checked);
     runApp(
       Health(data, (day, row) async {
+        final stored=day=='profile'?await storeClub(row):row;
         await db.insert('journal', {
           'day': day,
-          'body': jsonEncode(row),
+          'body': jsonEncode(stored),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       },feed:feed),
     );
@@ -123,7 +133,21 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       exitLab:()=>Navigator.of(outer).pop())));
   }
 
-  void preset(String id){
+  void preset(String id)async{
+    if(lab&&id=='献立とジムの見本'){
+      final a=await invite(),b=await invite();
+      if(!mounted)return;
+      setState((){
+        widget.data['profile']={...profile,'autoFood':true,'autoMove':true,'height':165,'goal':59,'years':40,'initial':67,
+          'club':{'people':{
+            '会員 A':{'secret':a,'report':{'date':day,'time':0,'weights':{day:67,dayOffset(day,3):67.3},'checks':{'朝 ・ 朝食':true,'昼 ・ 散歩':false}}},
+            '会員 B':{'secret':b,'report':{'date':day,'time':0,'weights':{day:64.5},'checks':{'朝 ・ ストレッチ':true}}},
+          },'secret':a,'note':{'time':0,'message':'今週は朝食を続けられましたね。次回、一緒に振り返りましょう。'}}};
+        widget.data[day]={'weight':67};
+        tab=1;
+      });
+      return;
+    }
     if(busy)return;
     mealEnd?.cancel();
     setState((){
@@ -171,7 +195,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   Widget labMenu()=>PopupMenuButton<String>(
     tooltip:'検証項目',icon:const Icon(Icons.science_outlined),
     onSelected:preset,itemBuilder:(_)=>[
-      for(final item in ['健康記録の見本','子犬','成犬','シニア','睡眠','病気','不機嫌','トイレ','ストレス限界直前','生存時の演出','通常のお別れ','お別れ時の演出','さみしい','空腹','おやつ注意','食べすぎ','絵はがき全開放'])
+      for(final item in ['献立とジムの見本','健康記録の見本','子犬','成犬','シニア','睡眠','病気','不機嫌','トイレ','ストレス限界直前','生存時の演出','通常のお別れ','お別れ時の演出','さみしい','空腹','おやつ注意','食べすぎ','絵はがき全開放'])
         PopupMenuItem(value:item,child:Text(item))
     ]);
   bool get lab=>widget.exitLab!=null;
@@ -739,7 +763,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         children:[
           for(final e in {'jerky':'ジャーキー','bone':'鹿の骨', 'bed':'ミルクティーのベッド'}.entries)
             ListTile(title:Text(e.value),
-              subtitle:Text(e.key=='bed'&&pet.bed?'入手済み・試着室で変更':e.key=='bone'?'視聴 ${pet.n("half")} / 2 回で1個':'広告1回で入手'),
+              subtitle:Text(e.key=='bed'&&pet.bed?'入手済み・冒険の「茶々のベッド」で変更':e.key=='bone'?'視聴 ${pet.n("half")} / 2 回で1個':'広告1回で入手'),
               trailing:e.key=='bed'&&pet.bed?const Icon(Icons.check_circle,color:green):
                 TextButton(onPressed:busy||watching?null:()=>earn(e.key),child:const Text('広告を見る'))),
         ]),
@@ -1380,8 +1404,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       ],
       [
         planOptions,
-        if(!lab)panel([ListTile(leading:const Icon(Icons.groups_outlined),title:const Text('ジム連携 ・ 試用版'),
-          subtitle:const Text('記録の共有、会員一覧、トレーナーのひとこと'),trailing:const Icon(Icons.chevron_right),onTap:busy?null:openClub)]),
+        panel([ListTile(leading:const Icon(Icons.groups_outlined),title:const Text('ジム連携 ・ 試用版'),
+          subtitle:Text(profile['clubBox']!=null?'連携情報を開けません。端末のロック解除後に再起動してください。':'記録の共有、会員一覧、トレーナーのひとこと'),trailing:const Icon(Icons.chevron_right),onTap:busy||profile['clubBox']!=null?null:openClub)]),
         if(!lab)stepSettings(),
         if(!lab&&const bool.fromEnvironment('CHACHA_LAB'))
           panel([ListTile(title:const Text('管理者モード'),leading:const Icon(Icons.science_outlined),

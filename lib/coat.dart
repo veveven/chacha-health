@@ -23,6 +23,21 @@ Widget coat(String path,{required bool senior,int band=0,bool sick=false}){
   ]),child:sprite);
 }
 
+// Follow the bend of the leather where the eating poses bring the ears
+// and muzzle close to the collar. Coordinates are in the 110-unit frame.
+const _adultMeal=[
+  [Offset(33,58),Offset(38,54.5),Offset(42.5,47),Offset(45,40),Offset(45,33)],
+  [Offset(39.5,68),Offset(39.5,59),Offset(37,52),Offset(33,46.5),Offset(28,43.5)],
+  [Offset(39.5,69),Offset(39.5,61),Offset(36.5,54),Offset(33,49.5),Offset(27,46)],
+  [Offset(32,57),Offset(37.5,54),Offset(42.5,46),Offset(45.5,38),Offset(45.5,33)],
+];
+const _pupMeal=[
+  [Offset(42,69),Offset(48.5,65),Offset(54,59),Offset(57,52)],
+  [Offset(48,80),Offset(49,72),Offset(47,64),Offset(44,57),Offset(42,55)],
+  [Offset(48,80),Offset(49,73),Offset(47,65),Offset(45,59),Offset(42,55)],
+  [Offset(40,71),Offset(46,66),Offset(51,59),Offset(53,52)],
+];
+
 // Only modify the original red leather inside the neck region. Preserve
 // opacity, shading and occlusion by the fur, even when the sprite moves.
 final _ready=<(String,int),ui.Image>{};
@@ -45,6 +60,7 @@ Future<ui.Image> _decode(String path,int band)async{
     final f=meal?16+i:i;
     if(hiddenBand(pup,f))continue;
     final r=rig(pup,f);
+    final curve=meal?(pup?_pupMeal:_adultMeal)[i]:[r.left,r.mid,r.right];
     final box=Rect.fromPoints(r.left,r.right).expandToInclude(Rect.fromCircle(center:r.mid,radius:1)).inflate(5);
     final x0=((i%n+box.left/110)*w/n).floor(),y0=((i~/n+box.top/110)*h/n).floor();
     final width=(box.width*w/n/110).ceil(),height=(box.height*h/n/110).ceil();
@@ -63,8 +79,11 @@ Future<ui.Image> _decode(String path,int band)async{
         final k=((y+y0)*w+x+x0)*4;
         final red=pixels[k],g=pixels[k+1],b=pixels[k+2];
         final point=Offset((x+x0)*n*110/w-i%n*110,(y+y0)*n*110/h-i~/n*110);
-        final dist=math.min(distance(point,r.left,r.mid),distance(point,r.mid,r.right));
-        final neck=smooth(((meal?6:4.8)-dist)/2);
+        double dist=100;
+        for(int segment=1;segment<curve.length;segment++){
+          dist=math.min(dist,distance(point,curve[segment-1],curve[segment]));
+        }
+        final neck=meal?smooth(((pup?2.15:2.45)-dist)/1.15):smooth((4.8-dist)/2);
         final redBias=red-2*g+b;
         mask[y*width+x]=neck*smooth((redBias-(pup?6:13))/(pup?17:31))*
           smooth((red-g*(pup?1.08:1.38))/(pup?20:38));

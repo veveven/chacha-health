@@ -1,3 +1,4 @@
+import 'outfit.dart';
 import 'coat.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -9,7 +10,9 @@ Offset muzzle(bool puppy,int frame)=>(puppy
 class Meal extends StatelessWidget {
   final String kind;
   final bool puppy,senior,sick,afraid;
-  const Meal(this.kind,{this.puppy=false,this.senior=false,this.sick=false,this.afraid=false,super.key});
+  final Outfit outfit;
+  final int tag;
+  const Meal(this.kind,{this.outfit=const Outfit(),this.tag=0,this.puppy=false,this.senior=false,this.sick=false,this.afraid=false,super.key});
   @override
   Widget build(BuildContext context) => Center(
     child:AspectRatio(aspectRatio:1,
@@ -30,6 +33,7 @@ class Meal extends StatelessWidget {
             ClipRect(child:FractionallySizedBox(widthFactor:2,heightFactor:2,
               alignment:Alignment(frame.isEven?-1:1,frame<2?-1:1),
               child:child)),
+            Gear(outfit,tag,16+frame,puppy,t*3.5),
             CustomPaint(painter:_Food(kind,t,frame,puppy,cycles)),
             Align(alignment:const Alignment(-.68,-.87),
               child:DecoratedBox(decoration:BoxDecoration(color:Colors.white,

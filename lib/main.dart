@@ -1,3 +1,5 @@
+import 'tip_feed.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'habit_options.dart';
 import 'steps.dart';
 import 'life.dart';
@@ -59,13 +61,26 @@ Future<void> main() async {
         row['day'] as String:
             jsonDecode(row['body'] as String) as Map<String, dynamic>,
     };
+    final cached=data.remove('_tips');
+    TipBook book;
+    String? checked;
+    try{
+      book=parseBook(cached?['raw']??'');
+      checked=cached?['day'];
+    }catch(_){
+      book=parseBook(await rootBundle.loadString('assets/tips.json'));
+    }
+    final feed=TipFeed(book,(d,raw)async{
+      await db.insert('journal',{'day':'_tips','body':jsonEncode({'raw':raw,'day':d})},
+        conflictAlgorithm:ConflictAlgorithm.replace);
+    },checked:checked);
     runApp(
       Health(data, (day, row) async {
         await db.insert('journal', {
           'day': day,
           'body': jsonEncode(row),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
-      }),
+      },feed:feed),
     );
   } catch (_) {
     runApp(
@@ -81,7 +96,8 @@ typedef RowData = Map<String, dynamic>;
 class Health extends StatefulWidget {
   final Map<String, RowData> data;
   final Future<void> Function(String, RowData) write;
-  const Health(this.data, this.write, {super.key});
+  final TipFeed? feed;
+  const Health(this.data, this.write, {super.key,this.feed});
   @override
   State<Health> createState() => _Health();
 }
@@ -322,6 +338,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final d=date(now);
     if(d!=day||now.millisecondsSinceEpoch~/60000!=pet.n('tick')~/60000){
       final dayChanged=d!=day;
+      if(dayChanged){tipIndex=0;refreshTips();}
       final before=life.gone;
       setState((){day=d;refreshPet();if(!before&&life.gone)tab=0;});
       await keepPet();
@@ -333,7 +350,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
-    if(foreground)syncClock(resume:true);
+    if(foreground){refreshTips();syncClock(resume:true);}
     if(foreground && (storeStatus=="pending"||storeStatus=="opening"||profile["paidSlots"]==true))checkStore();
   }
 
@@ -497,6 +514,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(profile['paidSlots']==true)checkStore();
     refreshPet();
     WidgetsBinding.instance.addPostFrameCallback((_)async{if(mounted&&!busy){await keepPet();await syncSteps(recent:true);}});
+    refreshTips();
     WidgetsBinding.instance.addObserver(this);
     timer = Timer.periodic(const Duration(seconds: 5), (_) => syncClock());
   }
@@ -598,6 +616,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   }
 
   int tipIndex = 0;
+  Future<void> refreshTips({bool force=false})async{
+    final feed=widget.feed;
+    if(feed==null||feed.loading||profile['mute']==true||(!force&&profile['tipAuto']==false))return;
+    final pending=feed.refresh(date(DateTime.now()),force:force);
+    if(force)setState((){});
+    await pending;
+    if(mounted)setState((){});
+  }
   RowData get profile => widget.data['profile'] ?? <String, dynamic>{};
   Future<void> editHabit([String? id]) async {
     final list = choices(profile);
@@ -694,12 +720,15 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         : widget.data[days.last]?['weight'];
     final start = profile['initial'];
     final seed=DateTime.parse(day).difference(DateTime(2026)).inDays.abs();
+    final extras=dailyTips(widget.feed?.book??{},DateTime.parse(day));
     final messages = [
       if(w==null||height==null)worldTips[seed%worldTips.length],
       if (w != null && height != null)
         '成人の体格の目安、BMIは${(w * 10000 / height / height).toStringAsFixed(1)}。身長と${days.isEmpty ? '開始時' : '直近'}の体重から計算したよ。体脂肪率とは別の指標だよ。',
-      for(int j=1;j<worldTips.length;j++)
-        worldTips[(seed+j)%worldTips.length],
+      for(int j=0;j<extras.length||j+1<worldTips.length;j++)...[
+        if(j+1<extras.length)extras[j+1],
+        if(j+1<worldTips.length)worldTips[(seed+j+1)%worldTips.length],
+      ],
       if (start != null && days.isNotEmpty)
         '開始時からの変化は${w > start ? '+' : ''}${(w - start).toStringAsFixed(1)} kg。グラフで数日分の流れを見てみよう。',
       '${fiber(profile['sex'] ?? '', profile['age'] ?? '')} 次の食事で、みそ汁にきのこを足してみるのはどう？',
@@ -711,6 +740,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         leading: const Icon(Icons.pets, color: green),
         title: const Text('茶々からひとこと'),
         subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          if(extras.isNotEmpty&&tipIndex%messages.length==0)
+            Padding(padding:const EdgeInsets.only(bottom:6),child:Text(extras.first,style:const TextStyle(color:green))),
           Text(messages[tipIndex % messages.length]),
           if(w!=null&&height!=null&&tipIndex%messages.length==0)
             Text(worldTips[seed%worldTips.length]),
@@ -1141,15 +1172,29 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             value: profile['mute'] == true,
             onChanged: busy
                 ? null
-                : (v) => save('profile', {...profile, 'mute': v}),
+                : (v) async {await save('profile', {...profile, 'mute': v});if(mounted&&!v)refreshTips();},
           ),
+          SwitchListTile(
+            title:const Text('ひとことを自動更新'),
+            subtitle:const Text('起動・復帰時に1日1回、GitHubから新しい文章を確認します。健康記録や位置情報は送信しません。ミュート中は停止します。'),
+            value:profile['tipAuto']!=false,
+            onChanged:busy?null:(v)async{
+              await save('profile',{...profile,'tipAuto':v});
+              if(v&&mounted)refreshTips();
+            },
+          ),
+          if(widget.feed!=null&&profile['mute']!=true)
+            ListTile(title:Text(widget.feed!.checked==null?'内蔵のひとことを使用中':'最終確認 ${widget.feed!.checked}'),
+              subtitle:widget.feed!.retry!=null?const Text('更新できなかったため保存済みの内容を表示中です。'):null,
+              trailing:TextButton(onPressed:widget.feed!.loading?null:()=>refreshTips(force:true),
+                child:Text(widget.feed!.loading?'確認中':'今すぐ確認'))),
           const ExpansionTile(
             title: Text('ヒントの出典と使い方'),
             children: [
               Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                  '成人向けの一般情報です。性別と年齢区分は食物繊維の参考値に使います。妊娠・授乳中や食事・運動の制限がある場合は個別の指示を優先してください。\n厚生労働省「日本人の食事摂取基準（2025年版）」食物繊維、「健康づくりのための身体活動・運動ガイド2023」、e-ヘルスネット「BMI」\n海外の話題：英国NHS「5 A Day」、米国CDC「About Sleep」、カナダ食事ガイド「Eat meals with others」、WHO「Physical activity」。海外の目安はその国での例です。',
+                  '成人向けの一般情報です。性別と年齢区分は食物繊維の参考値に使います。妊娠・授乳中や食事・運動の制限がある場合は個別の指示を優先してください。\n厚生労働省「日本人の食事摂取基準（2025年版）」食物繊維、「健康づくりのための身体活動・運動ガイド2023」、e-ヘルスネット「BMI」\n環境省「花粉症環境保健マニュアル」「熱中症環境保健マニュアル」、内閣府「大雪への備え」\n海外の話題：英国NHS「5 A Day」、米国CDC「About Sleep」、カナダ食事ガイド「Eat meals with others」、WHO「Physical activity」。海外の目安はその国での例です。',
                 ),
               ),
             ],

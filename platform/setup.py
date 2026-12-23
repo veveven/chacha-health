@@ -19,7 +19,8 @@ dependencies {
 }
 ''')
 manifest = src / "AndroidManifest.xml"
-xml = manifest.read_text().replace("<application",'''<uses-permission android:name="android.permission.health.READ_STEPS" />
+xml = manifest.read_text().replace("<application",'''<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.health.READ_STEPS" />
     <application''',1)
 xml = xml.replace("</application>",'''    <activity android:name=".StepsPrivacyActivity" android:exported="true">
             <intent-filter>

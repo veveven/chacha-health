@@ -1,3 +1,4 @@
+import 'dart:typed_data' show Float32List;
 import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/services.dart';

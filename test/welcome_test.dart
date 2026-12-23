@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chacha_health/main.dart';
 import 'package:chacha_health/voice.dart';
@@ -32,7 +31,7 @@ void main(){
     addTearDown(t.view.resetDevicePixelRatio);
     await t.pumpWidget(Health(<String,RowData>{'profile':{'dogVoice':false}},(k,v)async{}));
     await t.pump();
-    final dog=find.bySemanticsLabel('茶々をなでる。長押しでお昼寝');
+    final dog=find.byWidgetPredicate((w)=>w is Semantics&&w.properties.label=='茶々をなでる。長押しでお昼寝');
     for(final f in [dog,find.text('＋ 記録する'),find.text('睡眠').first,find.text('歩数').first]){
       expect(t.getBottomRight(f).dy,lessThan(560));
     }

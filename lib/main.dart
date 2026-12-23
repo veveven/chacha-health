@@ -814,8 +814,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           if(field=='weight')...[
             if(seed!=null)TextButton(onPressed:()=>refresh((){val=seed.toString();revision++;error=null;}),
               child:Text('${prev==null?"開始時":shortDate(prev)} の ${seed}kg を使う')),
-            Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-              for(final offset in [-1,1])OutlinedButton(onPressed:(){
+            Wrap(alignment:WrapAlignment.spaceEvenly,spacing:8,children:[
+              for(final offset in [-1,1])OutlinedButton(style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:8)),onPressed:(){
                 final base=parseEntry(field,val)??(val.isEmpty?seed:null);
                 if(base==null){refresh(()=>error='体重を入力してください');return;}
                 refresh((){val=(((base*10).round()+offset)/10).clamp(.1,999).toStringAsFixed(1);revision++;error=null;});

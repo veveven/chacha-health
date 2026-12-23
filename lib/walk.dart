@@ -1,3 +1,4 @@
+import 'outfit.dart';
 import 'coat.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -8,7 +9,8 @@ int trail(int place) => place == -1 ? 0 : place;
 class Walk extends StatefulWidget {
   final int place, tag;
   final bool puppy,senior,quiet;
-  const Walk(this.place, this.tag, {this.puppy=false,this.senior=false,this.quiet=false,super.key});
+  final Outfit outfit;
+  const Walk(this.place, this.tag, {this.outfit=const Outfit(),this.puppy=false,this.senior=false,this.quiet=false,super.key});
   @override
   State<Walk> createState() => _Walk();
 }
@@ -43,7 +45,7 @@ class _Walk extends State<Walk> with SingleTickerProviderStateMixin {
         child:SizedBox(width:400,height:264,child:AnimatedBuilder(
           animation:clock,
           child:PlaceView(widget.place,night:DateTime.now().hour>=22||DateTime.now().hour<6),
-          builder:(_,background)=>WalkFrame(widget.place,clock.value*seconds,widget.tag,background!,puppy:widget.puppy,senior:widget.senior,quiet:widget.quiet),
+          builder:(_,background)=>WalkFrame(widget.place,clock.value*seconds,widget.tag,background!,outfit:widget.outfit,puppy:widget.puppy,senior:widget.senior,quiet:widget.quiet),
         )),
       ))),
       Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
@@ -65,7 +67,8 @@ class WalkFrame extends StatelessWidget {
   final double t;
   final Widget background;
   final bool puppy,senior,quiet;
-  const WalkFrame(this.place,this.t,this.tag,this.background,{this.puppy=false,this.senior=false,this.quiet=false,super.key});
+  final Outfit outfit;
+  const WalkFrame(this.place,this.t,this.tag,this.background,{this.outfit=const Outfit(),this.puppy=false,this.senior=false,this.quiet=false,super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -170,23 +173,24 @@ class WalkFrame extends StatelessWidget {
         words='つかまえた！';
       }
     }
-    final collar=sniff?(f==0?const Offset(57,70):const Offset(51,91)):
-        f<4?const Offset(73,71):f==13?const Offset(66,54):
-        f==7?const Offset(56,55):f==12?const Offset(59,110):const Offset(55,73);
-    final neck=Offset(x,y)+(puppy&&!sniff&&f>=4&&f<=6?const Offset(80,80):collar);
+    final pose=sniff?16+f:f;
+    final fit=rig(puppy,pose);
+    final anchor=(outfit.vest==0?fit.right:fit.back)*(160/110)-const Offset(80,80);
+    final neck=Offset(x+80+anchor.dx*math.cos(turn)-anchor.dy*math.sin(turn),
+      y+80+anchor.dy*math.cos(turn)+anchor.dx*math.sin(turn));
     final caught=leaf!=null&&f==12;
     return Stack(clipBehavior:Clip.hardEdge,children:[
       Positioned.fill(child:background),
-      Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,caught?null:leaf,threat,place,depth))),
-      Positioned(left:x,top:y,width:160,height:160,child:Transform.rotate(angle:turn,child:
+      Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,caught?null:leaf,threat,place,depth,outfit.lead))),
+      Positioned(left:x,top:y,width:160,height:160,child:Transform.rotate(angle:turn,child:Stack(fit:StackFit.expand,children:[
         ClipRect(child:FractionallySizedBox(
           widthFactor:sniff?2:4,heightFactor:sniff?2:4,
           alignment:sniff?Alignment(f==0?-1:1,-1):Alignment((f%4)*2/3-1,(f~/4)*2/3-1),
           child:coat(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),senior:senior),
-        )))),
+        )),
+        Gear(outfit,tag,pose,puppy,t,walking:true),
+      ]))),
       if(caught)Positioned.fill(child:CustomPaint(painter:_Leaf(leaf,t))),
-      if(tag>0&&depth<.3)
-        Positioned(left:neck.dx-9,top:neck.dy-7,child:Icon(tag==3?Icons.diamond:tag==1?Icons.local_florist:Icons.star_rounded,size:17,color:tag==3?Colors.cyanAccent:tag==1?Colors.pinkAccent:Colors.amber)),
       Positioned.fill(child:CustomPaint(painter:_Powder(t,Offset(x,y),ball,snow,depth,spray))),
       Positioned(top:12,left:12,child:DecoratedBox(
         decoration:BoxDecoration(color:const Color(0xfafffdf6),borderRadius:BorderRadius.circular(18)),
@@ -201,7 +205,8 @@ class _Scene extends CustomPainter {
   final Offset neck;
   final Offset? leaf;
   final int place;
-  _Scene(this.t,this.neck,this.leaf,this.threat,this.place,this.depth);
+  final int lead;
+  _Scene(this.t,this.neck,this.leaf,this.threat,this.place,this.depth,this.lead);
 
   @override
   void paint(Canvas c,Size size){
@@ -210,9 +215,8 @@ class _Scene extends CustomPainter {
     final end=Offset.lerp(const Offset(410,54),neck,_ease(t/.42))!;
     final leash=Path()..moveTo(406,42)..quadraticBezierTo(
       318,125+12*math.sin(t*5),end.dx,end.dy);
-    c.drawPath(leash,p..style=PaintingStyle.stroke..color=const Color(0xff743322)..strokeWidth=5);
-    c.drawPath(leash,p..color=const Color(0xffff7650)..strokeWidth=3);
-    c.drawCircle(end,4,p..color=const Color(0xffffdb74)..strokeWidth=2);
+    strap(c,leash,lead,lead==0?4:6);
+    c.drawCircle(end,4,p..style=PaintingStyle.stroke..color=brass..strokeWidth=2);
     p.style=PaintingStyle.fill;
     if(t>.6&&t<2.5){
       for(int i=0;i<2;i++){
@@ -252,7 +256,7 @@ class _Scene extends CustomPainter {
     }
   }
   @override
-  bool shouldRepaint(_Scene old)=>old.t!=t||old.place!=place;
+  bool shouldRepaint(_Scene old)=>old.t!=t||old.place!=place||old.lead!=lead||old.neck!=neck;
 }
 
 class _Powder extends CustomPainter {

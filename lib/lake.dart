@@ -1,3 +1,4 @@
+import 'outfit.dart';
 import 'coat.dart';
 import 'puppy_sleep.dart';
 import 'places.dart';
@@ -16,7 +17,8 @@ class Lake extends StatefulWidget {
   final String? meal;
   final bool puppy,senior,sick,afraid,lonely;
   final bool premium,luxury;
-  const Lake({this.lonely=false,this.senior=false,this.sick=false,this.afraid=false,this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
+  final Outfit outfit;
+  const Lake({this.outfit=const Outfit(),this.lonely=false,this.senior=false,this.sick=false,this.afraid=false,this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -122,7 +124,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                       ? ()=>play(6) : null,
                     onLongPress: widget.sleeping||widget.locked||widget.afraid||widget.sick?touch:() => play(4),
                     onHorizontalDragEnd: (_) => ball(),
-                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,puppy:widget.puppy,senior:widget.senior,sick:widget.sick,afraid:widget.afraid)):AspectRatio(
+                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,outfit:widget.outfit,tag:widget.style,puppy:widget.puppy,senior:widget.senior,sick:widget.sick,afraid:widget.afraid)):AspectRatio(
                       aspectRatio: wide ? 1.65 : 1,
                       child: RepaintBoundary(
                         child: AnimatedBuilder(
@@ -218,7 +220,8 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             }
                             napping = f == 9;
                             final puppyRest = widget.puppy && napping;
-                            final size = wide ? 0.79 : .83;
+                            final nest=f==9?(widget.luxury?2:widget.bed?1:widget.outfit.bedding):0;
+                            final size=nest!=0 ? .74:wide ? .79:.83;
                             return Stack(
                               clipBehavior: Clip.none,
                               alignment: Alignment.center,
@@ -242,16 +245,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                     ),
                                   ),
                                 ),
-                                if((widget.bed||widget.luxury) && f==9)
-                                  Align(alignment:const Alignment(0,.8),child:FractionallySizedBox(
-                                    widthFactor:wide ? 0.55 : 0.93,heightFactor:.32,
-                                    child:DecoratedBox(decoration:BoxDecoration(
-                                      color:widget.luxury?const Color(0xff9594df):const Color(0xffffe5ba),
-                                      border:Border.all(color:widget.luxury?const Color(0xff3f477c):const Color(0xffb8734f),width:7),
-                                      borderRadius:BorderRadius.circular(80),
-                                      boxShadow:const [BoxShadow(color:Colors.black26,offset:Offset(0,4),blurRadius:4)],
-                                    )),
-                                  )),
+                                if(nest!=0)Nest(nest,wide),
                                 FractionallySizedBox(
                                   heightFactor: size,
                                   child: AspectRatio(
@@ -259,7 +253,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                     child: FractionalTranslation(
                                       translation: Offset(
                                         dx * (wide ? 1.9 : 1),
-                                        .047 + dy,
+                                        (nest==1?-.038:.047) + dy,
                                       ),
                                       child: Transform.scale(
                                         alignment:Alignment.bottomCenter,
@@ -304,31 +298,14 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                             ),
                                             if(!widget.puppy && f==9 && action==5 && dt<.9)
                                               Positioned.fill(child:CustomPaint(painter:_Blink(dt))),
-                                            if (widget.style > 0 && f != 9)
-                                              Align(
-                                                alignment: widget.puppy?puppyTags[f]:tags[f],
-                                                child: Icon(
-                                                  widget.style==3?Icons.diamond:widget.style == 1
-                                                      ? Icons.local_florist
-                                                      : Icons.star_rounded,
-                                                  color: widget.style==3?Colors.cyanAccent:widget.style == 1
-                                                      ? Colors.pinkAccent
-                                                      : Colors.amber,
-                                                  size: wide ? 24 : 18,
-                                                  shadows: const [
-                                                    Shadow(
-                                                      color: Colors.black45,
-                                                      blurRadius: 3,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
+                                            Positioned.fill(child:Gear(widget.outfit,widget.style,f,widget.puppy,t)),
                                           ],
                                         ),
                                       ),
                                     ),
                                   ),
                                 )),
+                                if(nest!=0)Nest(nest,wide,front:true),
                                 if (note.isNotEmpty)
                                   Positioned(
                                     right: 14,
@@ -374,30 +351,6 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
     );
   }
 
-  static const puppyTags=[
-    Alignment(-.24,.08),Alignment(-.24,.08),Alignment(-.24,.08),Alignment(-.24,.08),
-    Alignment(0,.05),Alignment(0,.05),Alignment(0,.05),Alignment(-.28,-.16),
-    Alignment(-.22,.35),Alignment.center,Alignment(0,.06),Alignment(.05,-.25),
-    Alignment(-.2,.44),Alignment(-.1,-.25),Alignment(-.2,.33),Alignment(-.25,.33),
-  ];
-  static const tags = [
-    Alignment(-.4, .04),
-    Alignment(-.4, .04),
-    Alignment(-.4, .04),
-    Alignment(-.4, .04),
-    Alignment(-.36, -.05),
-    Alignment(-.36, -.05),
-    Alignment(-.36, -.05),
-    Alignment(-.38, -.26),
-    Alignment(-.28, .27),
-    Alignment(-.12, .38),
-    Alignment(-.36, -.05),
-    Alignment(.12, -.22),
-    Alignment(-.25, .38),
-    Alignment(-.38, -.34),
-    Alignment(-.25, .12),
-    Alignment(-.25, .28),
-  ];
 }
 
 class Trend extends CustomPainter {

@@ -289,7 +289,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                           alignment:const Alignment(-1/3,1/3),
                                                           minWidth:box.maxWidth*4,maxWidth:box.maxWidth*4,
                                                           minHeight:box.maxWidth*4,maxHeight:box.maxWidth*4,
-                                                          child:coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',senior:widget.senior,sick:widget.sick),
+                                                          child:coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',band:widget.outfit.band,senior:widget.senior,sick:widget.sick),
                                                         )),
                                                       ),
                                                   ]),
@@ -328,7 +328,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                               ],
                             );
                           },
-                          child: coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',senior:widget.senior,sick:widget.sick),
+                          child: coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',band:widget.outfit.band,senior:widget.senior,sick:widget.sick),
                         ),
                       ),
                     ),
@@ -355,12 +355,19 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
 
 class Trend extends CustomPainter {
   final List<double?> values;
-  Trend(this.values);
+  final int? selected;
+  final String field;
+  Trend(this.values,{this.selected,this.field='weight'});
   @override
   void paint(Canvas c, Size s) {
     final valid = values.whereType<double>();
     if (valid.isEmpty) return;
-    final lo = valid.reduce(math.min) - .5, hi = valid.reduce(math.max) + .5;
+    final pad=field=='steps'?100.0:.5;
+    final lo = math.max(0.0,valid.reduce(math.min)-pad), hi = valid.reduce(math.max)+pad;
+    if(selected!=null){
+      final x=42+(s.width-46)*selected!/(values.length-1);
+      c.drawLine(Offset(x,0),Offset(x,s.height),Paint()..color=const Color(0x55e48339)..strokeWidth=2);
+    }
     final pen = Paint()
       ..strokeWidth = 1
       ..color = const Color(0xffdfebe3);
@@ -369,7 +376,7 @@ class Trend extends CustomPainter {
       c.drawLine(Offset(40, y), Offset(s.width, y), pen);
       final label = TextPainter(
         text: TextSpan(
-          text: (hi - (hi - lo) * i / 2).toStringAsFixed(1),
+          text: (hi - (hi - lo) * i / 2).toStringAsFixed(field=='steps'?0:1),
           style: const TextStyle(color: green, fontSize: 11),
         ),
         textDirection: TextDirection.ltr,
@@ -392,6 +399,7 @@ class Trend extends CustomPainter {
       );
       if (previous != null) c.drawLine(previous, pt, pen);
       c.drawCircle(pt, values.length > 7 ? 2.5 : 4, pen);
+      if(i==selected)c.drawCircle(pt,5,Paint()..color=const Color(0xffdc7427));
       previous = pt;
     }
   }

@@ -186,7 +186,7 @@ class WalkFrame extends StatelessWidget {
         ClipRect(child:FractionallySizedBox(
           widthFactor:sniff?2:4,heightFactor:sniff?2:4,
           alignment:sniff?Alignment(f==0?-1:1,-1):Alignment((f%4)*2/3-1,(f~/4)*2/3-1),
-          child:coat(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),senior:senior),
+          child:coat(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),band:outfit.band,senior:senior),
         )),
         Gear(outfit,tag,pose,puppy,t,walking:true),
       ]))),

@@ -32,23 +32,27 @@ class Outfit{
 
 // Sprite coordinates within one 110 x 110 frame, including the meal poses.
 typedef Rig=({Offset left,Offset mid,Offset right,Offset back,Offset belly});
+bool hiddenBand(bool pup,int frame)=>frame==9||pup&&[10,12,13,14,15].contains(frame);
 Rig rig(bool pup,int f){
   Rig r(double x,double y,double a,double b,double u,double v,double bx,double by,double gx,double gy)=>
     (left:Offset(x,y),mid:Offset(a,b),right:Offset(u,v),back:Offset(bx,by),belly:Offset(gx,gy));
-  if(f>=16){
-    if(f==16||f==19)return pup?r(29,65,47,64,60,32,68,38,69,79):r(32,57,43,56,48,30,60,35,60,73);
-    return pup?r(27,76,44,60,46,43,57,35,66,71):r(26,75,42,58,40,41,56,34,66,69);
+  if(f==16)return pup?r(42,69,46,67,57,51,68,38,69,79):r(32,58,37,55,45,33,60,35,60,73);
+  if(f==19)return pup?r(39,72,44,69,53,53,68,38,69,79):r(31,57,36,55,46,32,60,35,60,73);
+  if(f==17||f==18)return pup?r(48,82,49,76,42,56,57,35,66,71):r(40,69,40,64,27,44,56,34,66,69);
+  if(f<4){
+    final dy=f>=2?2.0:0.0;
+    return pup?r(35,59+dy,39,58+dy,54,46+dy,63,37,65,72):r(31,58,35,57,51,47,61,40,63,69);
   }
-  if(f<4)return pup?r(30,58,44,57,52,32,63,37,65,72):r(30,56,41,53,49,34,61,40,63,69);
-  if(f==7)return pup?r(30,43,45,44,58,23,65,34,55,64):r(23,40,38,41,49,23,58,35,51,61);
-  if(f==8)return pup?r(20,63,36,69,53,58,65,49,64,79):r(24,63,38,66,54,51,64,48,67,76);
-  if(f==11)return pup?r(34,45,54,37,75,44,55,48,55,72):r(43,45,58,39,72,42,57,48,57,70);
-  if(f==12)return pup?r(26,86,40,86,59,69,65,48,72,80):r(22,84,37,83,53,64,60,45,72,75);
-  if(f==13)return pup?r(34,36,49,36,60,25,61,36,52,58):r(29,36,43,39,58,26,59,39,52,59);
-  if(f==14)return pup?r(43,64,59,60,72,39,74,35,84,64):r(30,59,44,58,54,37,60,33,67,64);
-  if(f==15)return pup?r(27,72,44,75,63,64,72,48,75,75):r(31,69,48,71,64,54,75,48,77,75);
-  if(f==10)return pup?r(36,45,54,53,70,45,72,43,68,69):r(24,47,34,53,50,41,60,40,61,66);
-  return pup?r(36,48,55,56,73,48,73,49,70,78):r(23,49,35,52,50,44,60,39,62,66);
+  if(f==7)return pup?r(35,46,39,45,57,35,65,34,55,64):r(25,40,32,41,49,37,58,35,51,61);
+  if(f==8)return pup?r(26,65,40,71,57,66,65,49,64,79):r(28,65,35,67,53,57,64,48,67,76);
+  if(f==11)return pup?r(39,41,53,38,66,39,55,48,55,72):r(43,40,57,40,68,47,57,48,57,70);
+  if(f==12)return pup?r(33,80,42,82,54,77,65,48,72,80):r(33,80,41,79,55,69,60,45,72,75);
+  if(f==13)return pup?r(47,33,52,35,64,38,61,36,52,58):r(32,36,41,38,56,37,59,39,52,59);
+  if(f==14)return pup?r(43,68,48,67,53,62,74,35,84,64):r(41,61,45,59,55,46,60,33,67,64);
+  if(f==15)return pup?r(34,68,43,70,56,66,72,48,75,75):r(31,70,37,71,54,57,75,48,77,75);
+  if(f==10)return pup?r(35,51,52,55,66,51,72,43,68,69):r(23,52,30,54,46,46,60,40,61,66);
+  if(f==6&&!pup)return r(27,48,34,50,50,43,60,39,62,66);
+  return pup?r(42,51,56,55,70,51,73,49,70,78):r(25,50,32,52,49,45,60,39,62,66);
 }
 
 void strap(Canvas c,Path path,int tier,double width){
@@ -83,7 +87,7 @@ class Gear extends StatelessWidget{
   const Gear(this.outfit,this.tag,this.frame,this.pup,this.time,{this.walking=false,super.key});
   @override
   Widget build(BuildContext context){
-    if(frame==9)return const SizedBox.shrink();
+    if(hiddenBand(pup,frame))return const SizedBox.shrink();
     final fit=rig(pup,frame);
     return IgnorePointer(child:LayoutBuilder(builder:(_,box){
       final u=box.maxWidth/110;
@@ -92,7 +96,7 @@ class Gear extends StatelessWidget{
       return Stack(clipBehavior:Clip.none,fit:StackFit.expand,children:[
         CustomPaint(painter:_Straps(outfit,fit,walking)),
         if(tag>0&&tag<=3&&frame!=11)Positioned(
-          left:center.dx*u-d/2,top:(center.dy+.9)*u,width:d,height:d*1.22,
+          left:center.dx*u-d/2,top:(center.dy-1.45)*u,width:d,height:d*1.22,
           child:Transform.rotate(alignment:Alignment.topCenter,
             angle:(walking ? .21:.055)*math.sin(time*(walking?9:3.4)),
             child:Image.asset('assets/charm$tag.webp',fit:BoxFit.contain,alignment:Alignment.topCenter))),
@@ -109,7 +113,7 @@ class _Straps extends CustomPainter{
   @override
   void paint(Canvas c,Size size){
     c.scale(size.width/110);
-    final a=r.left,m=r.mid,b=r.right,d=r.back,e=r.belly;
+    final m=r.mid,b=r.right,d=r.back,e=r.belly;
     final p=Paint();
     if(walking&&gear.vest!=0){
       final chest=m+const Offset(2,9);
@@ -120,43 +124,6 @@ class _Straps extends CustomPainter{
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:join,width:8,height:6),const Radius.circular(1.6)),p..color=brass);
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:join,width:5,height:3),const Radius.circular(.8)),p..color=tone[gear.vest]);
     }
-    final path=Path()..moveTo(a.dx,a.dy)..quadraticBezierTo(
-      m.dx*2-(a.dx+b.dx)/2,m.dy*2-(a.dy+b.dy)/2,b.dx,b.dy);
-    final bandWidth=gear.band==0?3.1:4.9;
-    c.saveLayer(path.getBounds().inflate(8),Paint());
-    strap(c,path,gear.band,bandWidth);
-    // The back of the collar passes under the ruff at either end.
-    final strand=Paint()..blendMode=BlendMode.dstOut;
-    for(final end in [a,b]){
-      strand.shader=const RadialGradient(colors:[Colors.black,Colors.transparent])
-        .createShader(Rect.fromCircle(center:end,radius:bandWidth));
-      c.drawCircle(end,bandWidth,strand);
-    }
-    final line=path.computeMetrics().first;
-    for(double i=0;i<line.length;i+=.88){
-      final tangent=line.getTangentForOffset(i)!;
-      final normal=Offset(-tangent.vector.dy,tangent.vector.dx);
-      final outer=tangent.position-normal*(bandWidth*.56);
-      final length=(.3+.7*math.sin(43*i).abs());
-      c.drawLine(outer,outer+normal*length+const Offset(.22,.12),
-        p..color=const Color(0x8adead76)..strokeWidth=.4);
-    }
-    c.restore();
-    if(gear.band!=0){
-      final tangent=path.computeMetrics().first.getTangentForOffset(4);
-      if(tangent!=null){
-        c.save();
-        c.translate(tangent.position.dx,tangent.position.dy);
-        c.rotate(math.atan2(tangent.vector.dy,tangent.vector.dx));
-        c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-1.65,-2.7,3.3,5.4),const Radius.circular(.7)),
-          p..color=brass..strokeWidth=.82..style=PaintingStyle.stroke);
-        p.style=PaintingStyle.fill;
-        c.restore();
-      }
-    }
-    c.drawCircle(m,2.15,p..color=const Color(0xff845621));
-    c.drawCircle(m,1.55,p..color=brass);
-    c.drawCircle(m+const Offset(-.4,-.4),.65,p..color=Colors.white);
     if(walking){
       final anchor=gear.vest==0?b:d;
       c.drawCircle(anchor,3,p..style=PaintingStyle.stroke..strokeWidth=1.3..color=brass);

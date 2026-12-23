@@ -1,3 +1,4 @@
+import 'package:chacha_health/coat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chacha_health/lake.dart';
@@ -15,7 +16,8 @@ void main(){
     await t.pumpWidget(const MaterialApp(home:Scaffold(body:SizedBox())));
     final context=t.element(find.byType(Scaffold));
     await t.runAsync(()async{
-      for(final name in ['hall','hand','pet','puppy','place-1','charm1','charm2','charm3','nest1','nest2']){
+      for(final name in ['pet','puppy','meal','puppy-meal']){ for(final band in [1,2]){await tinted('assets/$name.webp',band);} }
+      for(final name in ['hall','pet','puppy','place-1','charm1','charm2','charm3','nest1','nest2']){
         await precacheImage(AssetImage('assets/$name.webp'),context);
       }
     });
@@ -26,6 +28,10 @@ void main(){
       await t.pump(const Duration(milliseconds:100));
       await expectLater(find.byKey(key),matchesGoldenFile('boards/$name.png'));
     }
+    await render('sheets',[
+      for(final name in ['pet','puppy','meal','puppy-meal'])
+        SizedBox(width:510,height:510,child:coat('assets/$name.webp',senior:false,band:1))
+    ]);
     await render('outfit',[
       for(final pup in [true,false])
         for(int i=1;i<=3;i++)SizedBox(width:340,child:Lake(puppy:pup,outfit:Outfit(i==1?1:2),style:i,done:0)),

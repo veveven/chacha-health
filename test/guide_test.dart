@@ -50,7 +50,7 @@ void main(){
     await t.pumpWidget(Health(data,(k,v)async{}));
     Future<void> wait()async{await t.pump();await t.pump(const Duration(milliseconds:450));await t.pump();}
     Future<void> hit(Finder f)async{
-      await t.ensureVisible(f);await t.pump();await t.tap(f);await wait();
+      await wait();await t.ensureVisible(f);await wait();await t.tap(f);await wait();
     }
     await wait();
     await hit(find.text(simpleMode));
@@ -66,7 +66,10 @@ void main(){
       await t.ensureVisible(f);await t.pump();
       await t.enterText(f,e.value);
     }
-    await hit(find.text('健康な成人向けの例であることを確認しました'));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await wait();
+    await hit(find.byType(Checkbox));
+    expect(t.widget<Checkbox>(find.byType(Checkbox)).value,isTrue);
     await hit(find.text('今日のプランを作る'));
     expect(data['profile']!['coachMode'],coachMode);
     expect(data[date(DateTime.now())]!['weight'],67);

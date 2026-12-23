@@ -1373,7 +1373,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ],
         dashboard.summary(),
         metrics,
-        if(!started&&!life.gone&&data[day]==null)panel([GuideEntry(busy?null:setupStyle)]),
+        if(!started&&!life.gone&&!trip.ready)panel([GuideEntry(busy?null:setupStyle)]),
         DailyRoute(trip,busy?null:()=>collect(trip),visitAlbum,[
           busy?null:()=>showDialog<void>(context:nav.currentContext!,builder:(ctx)=>SimpleDialog(
             title:const Text('今日の記録'),children:[
@@ -1383,13 +1383,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ()=>setState(()=>tab=1),
           busy?null:()=>steps.enabled?syncSteps(recent:true):input(day,'steps','歩数','歩',999999),
         ],premium?profile['favorite']:null),
-        if(!started&&!life.gone&&data[day]!=null)panel([GuideEntry(busy?null:setupStyle)]),
+        if(!started&&!life.gone&&trip.ready)panel([GuideEntry(busy?null:setupStyle)]),
         if(now.weekday==7)panel([WeekCard(day,data,steps,subscribed,letter,home:true)]),
         if(letter)tips(),
         if(plan.active)panel([ListTile(leading:const Icon(Icons.calendar_month),title:const Text('今日のプラン'),
           subtitle:Text([if(plan.food)'朝・昼・晩の献立と間食',if(plan.move)plan.rest?'休養日':'運動メニュー'].join(' ・ ')),
           trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>tab=1))]),
-        if(started&&tab==0)checks,
+        if(started)checks,
         stepSummary(),
         if(!life.gone)...[
           if(life.sick)ListTile(

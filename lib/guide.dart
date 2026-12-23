@@ -30,7 +30,7 @@ class _StartGuideState extends State<StartGuide>{
   Widget number(String key,String label,String unit)=>Padding(
     padding:const EdgeInsets.only(bottom:12),child:TextFormField(key:ValueKey(key),
       initialValue:values[key],keyboardType:TextInputType.numberWithOptions(decimal:key!='years'),
-      textInputAction:TextInputAction.next,onChanged:(s)=>values[key]=s.trim(),
+      textInputAction:key=="years"||key=="goal"&&mode==simpleMode?TextInputAction.done:TextInputAction.next,onChanged:(s)=>values[key]=s.trim(),
       decoration:InputDecoration(border:const OutlineInputBorder(),labelText:label,suffixText:unit,isDense:true)));
   Widget chips(String label,String current,List<String> choices,ValueChanged<String> change)=>Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -69,8 +69,9 @@ class _StartGuideState extends State<StartGuide>{
   @override
   Widget build(BuildContext context){
     final guided=mode==coachMode;
-    return Scaffold(appBar:AppBar(title:const Text('茶々との始め方')),body:SafeArea(child:ListView(
-      padding:const EdgeInsets.fromLTRB(20,8,20,28),children:[
+    return Scaffold(appBar:AppBar(title:const Text('茶々との始め方')),body:SafeArea(child:SingleChildScrollView(
+      keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
+      padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         const Text('ひとりじゃ続かない。\n茶々となら、続けられる。',style:TextStyle(fontSize:23,height:1.35,fontWeight:FontWeight.w800,color:pine)),
         const SizedBox(height:10),
         const Text('あとから設定で切り替えられます。これまでの記録や自分で登録した習慣は残ります。'),
@@ -96,7 +97,7 @@ class _StartGuideState extends State<StartGuide>{
           SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('食事や運動に制限・不安がある'),
             subtitle:const Text('治療中、痛み、妊娠・授乳中、摂食障害など。自動提案を休止し、専門家の指示を優先します。'),
             value:restricted,onChanged:(v)=>setState((){restricted=v;confirmed=false;})),
-          if(!restricted)CheckboxListTile(contentPadding:EdgeInsets.zero,value:confirmed,
+          if(!restricted)CheckboxListTile(controlAffinity:ListTileControlAffinity.leading,contentPadding:EdgeInsets.zero,value:confirmed,
             title:const Text('健康な成人向けの例であることを確認しました'),
             subtitle:const Text('減量の献立は18〜64歳向け。アレルギーには対応しません。体調不良時は休み、痛みやめまいが出たら運動を中止してください。'),
             onChanged:(v)=>setState(()=>confirmed=v!)),
@@ -105,7 +106,7 @@ class _StartGuideState extends State<StartGuide>{
         if(error!=null)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(error!,style:const TextStyle(color:Colors.red))),
         const SizedBox(height:12),
         FilledButton(onPressed:submit,child:Text(guided&&!restricted?'今日のプランを作る':'記録を始める')),
-      ])));
+      ]))));
   }
 }
 

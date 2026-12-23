@@ -22,7 +22,10 @@ import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
     private var store: HabitStore? = null
-    override fun onDestroy() { store?.close(); super.onDestroy() }
+    private var night: android.media.MediaPlayer? = null
+    private fun silence() { night?.release(); night=null }
+    override fun onPause() { silence(); super.onPause() }
+    override fun onDestroy() { silence(); store?.close(); super.onDestroy() }
     private val permission = HealthPermission.getReadPermission(StepsRecord::class)
     private var pending: MethodChannel.Result? = null
     private val request = registerForActivityResult(
@@ -35,6 +38,18 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/night")
+            .setMethodCallHandler { call, reply ->
+                silence()
+                if (call.method == "start" && !isFinishing && hasWindowFocus()) {
+                    night = android.media.MediaPlayer.create(this, R.raw.night)?.apply {
+                        setVolume(0.45f,0.45f)
+                        setOnCompletionListener { silence() }
+                        start()
+                    }
+                }
+                reply.success(null)
+            }
         store = HabitStore(this,engine.dartExecutor.binaryMessenger)
         MethodChannel(engine.dartExecutor.binaryMessenger, "chacha/steps")
             .setMethodCallHandler { call, reply ->

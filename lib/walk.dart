@@ -152,11 +152,14 @@ class WalkFrame extends StatelessWidget {
           leaf=Offset(x-14+47*math.sin(math.pi*u),y+24);
         }
       }
+      if(t>6.8&&t<=7.4){
+        leaf=Offset.lerp(leaf,Offset(x,y)+(puppy?const Offset(47,112):const Offset(42,103)),_ease((t-6.8)/.6));
+      }
       if(t>7.4){
         f=12;
         y=83;
         x=125+42*math.sin(2.1*4.9);
-        leaf=Offset(x+12,105+109*_ease((t-7.4)/.8));
+        leaf=Offset(x,y)+(puppy?const Offset(47,112):const Offset(42,103));
         words='つかまえた！';
       }
     }
@@ -164,15 +167,17 @@ class WalkFrame extends StatelessWidget {
         f<4?const Offset(73,71):f==13?const Offset(66,54):
         f==7?const Offset(56,55):f==12?const Offset(59,110):const Offset(55,73);
     final neck=Offset(x,y)+(puppy&&!sniff&&f>=4&&f<=6?const Offset(80,80):collar);
+    final caught=leaf!=null&&f==12;
     return Stack(clipBehavior:Clip.hardEdge,children:[
       Positioned.fill(child:background),
-      Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,leaf,threat,place,depth))),
+      Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,caught?null:leaf,threat,place,depth))),
       Positioned(left:x,top:y,width:160,height:160,child:Transform.rotate(angle:turn,child:
         ClipRect(child:FractionallySizedBox(
           widthFactor:sniff?2:4,heightFactor:sniff?2:4,
           alignment:sniff?Alignment(f==0?-1:1,-1):Alignment((f%4)*2/3-1,(f~/4)*2/3-1),
           child:Image.asset(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),fit:BoxFit.fill,gaplessPlayback:true),
         )))),
+      if(caught)Positioned.fill(child:CustomPaint(painter:_Leaf(leaf,t))),
       if(tag>0&&depth<.3)
         Positioned(left:neck.dx-9,top:neck.dy-7,child:Icon(tag==3?Icons.diamond:tag==1?Icons.local_florist:Icons.star_rounded,size:17,color:tag==3?Colors.cyanAccent:tag==1?Colors.pinkAccent:Colors.amber)),
       Positioned.fill(child:CustomPaint(painter:_Powder(t,Offset(x,y),ball,snow,depth,spray))),
@@ -213,15 +218,7 @@ class _Scene extends CustomPainter {
       }
     }
     if(leaf!=null){
-      c.save();
-      c.translate(leaf!.dx,leaf!.dy);
-      c.rotate(t<7.4?t*4:.3);
-      final shape=Path()..moveTo(-15,0)..quadraticBezierTo(-2,-19,16,0)
-        ..quadraticBezierTo(0,17,-15,0);
-      c.drawPath(shape,p..color=const Color(0xffff9e29));
-      c.drawPath(Path()..moveTo(-15,0)..quadraticBezierTo(-2,-19,16,0)..close(),p..color=const Color(0xffd9501e));
-      c.drawLine(const Offset(-19,1),const Offset(13,0),p..color=const Color(0xffffe297)..strokeWidth=1.7);
-      c.restore();
+      _Leaf(leaf!,t).paint(c,size);
     }
     if(place==5&&t>2.45){
       c.save();
@@ -296,4 +293,25 @@ class _Powder extends CustomPainter {
   }
   @override
   bool shouldRepaint(_Powder old)=>old.t!=t;
+}
+
+class _Leaf extends CustomPainter{
+  final Offset leaf;
+  final double t;
+  _Leaf(this.leaf,this.t);
+  @override
+  void paint(Canvas c,Size size){
+    final p=Paint();
+      c.save();
+      c.translate(leaf.dx,leaf.dy);
+      c.rotate(t<7.4?t*4:-.45);
+      final shape=Path()..moveTo(-15,0)..quadraticBezierTo(-2,-19,16,0)
+        ..quadraticBezierTo(0,17,-15,0);
+      c.drawPath(shape,p..color=const Color(0xffff9e29));
+      c.drawPath(Path()..moveTo(-15,0)..quadraticBezierTo(-2,-19,16,0)..close(),p..color=const Color(0xffd9501e));
+      c.drawLine(const Offset(-19,1),const Offset(13,0),p..color=const Color(0xffffe297)..strokeWidth=1.7);
+      c.restore();
+  }
+  @override
+  bool shouldRepaint(_Leaf old)=>t!=old.t||leaf!=old.leaf;
 }

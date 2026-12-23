@@ -20,6 +20,7 @@ void main() {
     await t.pumpWidget(Health(data, (k, r) async {}));
     Future<void> hit(Finder f) async {
       await t.ensureVisible(f);
+      await t.pump();
       await t.tap(f);
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
@@ -35,8 +36,10 @@ void main() {
     await hit(find.text('設定'));
     expect(find.text('目標体重'), findsNothing);
     await hit(find.text('アドバイスをミュート'));
+    expect(data['profile']!['mute'], true);
     await hit(find.text('ホーム'));
     expect(find.text('茶々からひとこと'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 }
+

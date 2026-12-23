@@ -34,6 +34,14 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - if: github.ref_name == 'feature/atelier'
+        run: flutter test --update-goldens --dart-define=RENDER_ATELIER=true test/atelier_visual_test.dart
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'feature/atelier'
+        with:
+          name: Visual-check
+          path: test/boards/*.png
+          retention-days: 2
       - run: flutter build apk --dart-define=CHACHA_LAB=true --release --target-platform android-arm64
       - uses: actions/upload-artifact@v4
         with:

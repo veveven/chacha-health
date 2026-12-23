@@ -1,3 +1,4 @@
+import 'ink.dart';
 import 'threshold.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -44,7 +45,7 @@ class _ReflectionScene extends State<ReflectionScene> with SingleTickerProviderS
         final t=clock.value*20;
         if(widget.gone&&t>=16){
           return AbsorbPointer(child:t<20?
-            const Center(child:Text('どうして',style:TextStyle(fontSize:31,letterSpacing:4,fontFamily:'serif',color:Color(0xffc51119)))):
+            const Center(child:InkWord()):
             const EchoWall());
         }
         double fade(double start,double duration)=>((t-start)/duration).clamp(0.0,1.0);
@@ -131,25 +132,20 @@ class _Writing extends CustomPainter{
   @override
   void paint(Canvas c,Size size){
     final count=tick<20?tick+1:21+(tick-20)*3;
-    final pens=<TextPainter>[];
-    for(final font in [16.0,21.0,29.0,41.0,58.0]){
-      for(final ink in [0xff580307,0xffa20810,0xffda101b]){
-        pens.add(TextPainter(textDirection:TextDirection.ltr,text:TextSpan(text:'どうして',
-          style:TextStyle(fontSize:font,color:Color(ink),fontFamily:'serif',fontWeight:FontWeight.bold)))..layout());
-      }
-    }
     for(int i=math.max(0,count-240);i<count;i++){
       final r=math.Random(i*7919);
-      final pen=pens[i==0?8:r.nextInt(r.nextInt(6)==0?15:9)];
-      final x=i==0?size.width/2:r.nextDouble()*(size.width-pen.width)+pen.width/2;
+      final style=i==0?8:r.nextInt(r.nextInt(6)==0?15:9);
+      final width=math.min(size.width,const [56.0,78.0,112.0,148.0,218.0][style~/3]);
+      final x=i==0?size.width/2:r.nextDouble()*(size.width-width)+width/2;
       final y=i==0?size.height/2:r.nextDouble()*size.height;
       c.save();
       c.translate(x,y);
       if(i>0)c.rotate((r.nextDouble()-.5)*.44);
-      pen.paint(c,Offset(-pen.width/2,-pen.height/2));
+      c.translate(-width/2,-width*.16);
+      drawWord(c,width,style%3);
       c.restore();
     }
-    for(final p in pens){p.dispose();}
+
   }
   @override
   bool shouldRepaint(_Writing old)=>tick!=old.tick;

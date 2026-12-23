@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'outfit.dart';
 import 'package:flutter/material.dart';
@@ -44,24 +45,48 @@ Future<ui.Image> _decode(String path,int band)async{
     if(hiddenBand(pup,f))continue;
     final r=rig(pup,f);
     final box=Rect.fromPoints(r.left,r.right).expandToInclude(Rect.fromCircle(center:r.mid,radius:1)).inflate(5);
-    for(int y=((i~/n+box.top/110)*h/n).floor();y<(i~/n+box.bottom/110)*h/n;y++){
-      for(int x=((i%n+box.left/110)*w/n).floor();x<(i%n+box.right/110)*w/n;x++){
-        final k=(y*w+x)*4;
+    final x0=((i%n+box.left/110)*w/n).floor(),y0=((i~/n+box.top/110)*h/n).floor();
+    final width=(box.width*w/n/110).ceil(),height=(box.height*h/n/110).ceil();
+    final mask=Float32List(width*height);
+    double smooth(double v){
+      final t=v.clamp(0.0,1.0);
+      return t*t*(3-2*t);
+    }
+    double distance(Offset point,Offset a,Offset b){
+      final v=b-a,delta=point-a;
+      final t=((v.dx*delta.dx+v.dy*delta.dy)/v.distanceSquared).clamp(0.0,1.0);
+      return (delta-v*t).distance;
+    }
+    for(int y=0;y<height;y++){
+      for(int x=0;x<width;x++){
+        final k=((y+y0)*w+x+x0)*4;
         final red=pixels[k],g=pixels[k+1],b=pixels[k+2];
-        if(!pup&&g*1.7>red)continue;
-        final point=Offset(x*n*110/w-i%n*110,y*n*110/h-i~/n*110);
-        bool near(Offset a,Offset b){
-          final v=b-a,delta=point-a;
-          final t=((v.dx*delta.dx+v.dy*delta.dy)/v.distanceSquared).clamp(0.0,1.0);
-          return (delta-v*t).distanceSquared<(meal?28:17);
-        }
-        if(!near(r.left,r.mid)&&!near(r.mid,r.right))continue;
-        final strength=((red-2*g+b-(pup?10:24))/(pup?18:32)).clamp(0.0,1.0);
-        if(strength==0||red<g+15||pixels[k+3]<248)continue;
-        final light=red*.68+g*.32;
-        final targets=band==1?[light*.18,light,light*.87]:[light*.44,light*.53,light*1.16];
-        for(int j=0;j<3;j++){
-          pixels[k+j]=(pixels[k+j]*(1-strength)+targets[j]*strength).round().clamp(0,255);
+        final point=Offset((x+x0)*n*110/w-i%n*110,(y+y0)*n*110/h-i~/n*110);
+        final dist=math.min(distance(point,r.left,r.mid),distance(point,r.mid,r.right));
+        final neck=smooth(((meal?6:4.8)-dist)/2);
+        final redBias=red-2*g+b;
+        mask[y*width+x]=neck*smooth((redBias-(pup?6:13))/(pup?17:31))*
+          smooth((red-g*(pup?1.08:1.38))/(pup?20:38));
+      }
+    }
+    // Feather only the leather mask. Keep the underlying hair and stitches sharp.
+    final blur=Float32List(mask.length);
+    for(int j=1;j<mask.length-1;j++){
+      blur[j]=(mask[j-1]+2*mask[j]+mask[j+1])/4;
+    }
+    for(int y=2;y<height-2;y++){
+      for(int x=2;x<width-2;x++){
+        final j=y*width+x,k=((y+y0)*w+x+x0)*4;
+        final coverage=(blur[j-2*width]+4*blur[j-width]+6*blur[j]+4*blur[j+width]+blur[j+2*width])/16;
+        final strength=smooth(coverage*1.45);
+        if(strength==0||pixels[k+3]<248)continue;
+        final red=pixels[k],g=pixels[k+1],b=pixels[k+2];
+        final light=.299*red+.587*g+.114*b;
+        final chroma=(red-g)*.58;
+        final targets=band==1?[light-.68*chroma,light+.31*chroma,light+.22*chroma]:
+          [light-.19*chroma,light-.055*chroma,light+.78*chroma];
+        for(int c=0;c<3;c++){
+          pixels[k+c]=(pixels[k+c]*(1-strength)+targets[c]*strength).round().clamp(0,255);
         }
       }
     }

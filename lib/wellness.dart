@@ -47,33 +47,30 @@ class WeightCard extends StatelessWidget{
   const WeightCard(this.data,this.day,this.week,this.edit,this.goal,this.review,{super.key});
   @override
   Widget build(BuildContext context){
+    final num? w=data[day]?['weight'],target=data['profile']?['goal'];
+    return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('今日の体重',style:TextStyle(color:pine,fontWeight:FontWeight.bold,fontSize:16)),
+      FittedBox(fit:BoxFit.scaleDown,child:Text(w==null?'― kg':'$w kg',
+        style:const TextStyle(color:pine,fontSize:32,fontWeight:FontWeight.w900))),
+      TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,foregroundColor:pine),onPressed:goal,
+        child:Text(target==null?'＋ 目標を設定':'目標 $target kg')),
+      FilledButton(style:FilledButton.styleFrom(backgroundColor:pine,padding:const EdgeInsets.symmetric(horizontal:12)),
+        onPressed:edit,child:Text(w==null?'＋ 記録する':'記録を編集')),
+    ]);
+  }
+  Widget summary(){
     final prev=previousDate(data,day);
-    final num? w=data[day]?['weight'],target=data['profile']?['goal'],last=data[prev]?['weight'];
+    final num? w=data[day]?['weight'],last=data[prev]?['weight'],target=data['profile']?['goal'];
     final current=w??last;
-    return Container(margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.fromLTRB(16,10,16,8),
-      decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),
-        gradient:const LinearGradient(colors:[Color(0xff144c41),Color(0xff22725a)],end:Alignment.bottomRight)),
-      child:DefaultTextStyle(style:const TextStyle(color:Colors.white,fontSize:14),child:Column(
-        crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[const Expanded(child:Text('今日の体重',style:TextStyle(fontWeight:FontWeight.bold))),
-            TextButton.icon(style:TextButton.styleFrom(foregroundColor:Colors.white),onPressed:review,
-              icon:const Icon(Icons.show_chart,size:19),label:const Text('推移を見る'))]),
-          Row(children:[Expanded(child:Align(alignment:Alignment.centerLeft,child:FittedBox(fit:BoxFit.scaleDown,
-            child:Text(w==null?'― kg':'$w kg',style:const TextStyle(fontSize:35,fontWeight:FontWeight.w800))))),
-            FilledButton(style:FilledButton.styleFrom(backgroundColor:const Color(0xffffe1a4),foregroundColor:const Color(0xff44341d),
-              padding:const EdgeInsets.symmetric(horizontal:14)),onPressed:edit,child:Text(w==null?'＋ 記録する':'記録を編集'))]),
-          const SizedBox(height:6),
-          Wrap(spacing:12,runSpacing:4,children:[
-            if(last!=null)Text(w==null?'前回 ${shortDate(prev!)}  ${showValue("weight",last)}':'前回比 ${showValue("weight",w-last,signed:true)}'),
-            Text(week.count==0?'記録すると週平均がわかります':'7日平均 ${showValue("weight",week.mean)}（${week.count}日）'),
-          ]),
-          const Divider(color:Colors.white24),
-          InkWell(onTap:goal,child:ConstrainedBox(constraints:const BoxConstraints(minHeight:44),child:Row(children:[
-            Expanded(child:Text(target==null?'＋ 目標を設定':'目標 $target kg')),
-            if(target!=null&&current!=null)Flexible(child:Text('差 ${showValue("weight",(target-current).abs())}')),
-            const Icon(Icons.chevron_right,color:Colors.white70),
-          ]))),
-        ])));
+    return InkWell(onTap:review,borderRadius:BorderRadius.circular(16),child:Padding(
+      padding:const EdgeInsets.symmetric(vertical:8,horizontal:4),child:Row(children:[
+        Expanded(child:Wrap(spacing:12,children:[
+          if(last!=null)Text(w==null?'前回 ${shortDate(prev!)}  ${showValue("weight",last)}':'前回比 ${showValue("weight",w-last,signed:true)}'),
+          if(target!=null&&current!=null)Text('目標との差 ${showValue("weight",(target-current).abs())}'),
+          Text(week.count==0?'記録すると週平均がわかります':'7日平均 ${showValue("weight",week.mean)}（${week.count}日）'),
+        ])),
+        TextButton(onPressed:review,child:const Text('推移を見る')),
+      ])));
   }
 }
 

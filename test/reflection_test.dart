@@ -32,7 +32,7 @@ void main(){
     expect(muzzle(true,3),isNot(muzzle(false,3)));
     final l=Life({},'2026-01-01');
     for(int i=0;i<8;i++){l.disturb(i);}
-    expect(l.n('stress'),0);
+    expect(l.n('stress'),5);expect(l.v['reflection'],isNot(true));
     l.choose('life','2026-01-01');
     l.disturb(1);
     l.disturb(50000);

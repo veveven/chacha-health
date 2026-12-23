@@ -14,9 +14,9 @@ class Lake extends StatefulWidget {
   final ValueChanged<String>? care;
   final int place;
   final String? meal;
-  final bool puppy,senior,sick,afraid;
+  final bool puppy,senior,sick,afraid,lonely;
   final bool premium,luxury;
-  const Lake({this.senior=false,this.sick=false,this.afraid=false,this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
+  const Lake({this.lonely=false,this.senior=false,this.sick=false,this.afraid=false,this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -149,6 +149,10 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             }else if (action == 2 && dt < 3) {
                               f = dt < 1 ? 10 : 11;
                               note = dt < 1 ? 'むっ！' : 'ぷいっ';
+                            } else if(widget.lonely&&dt>2){
+                              f=t%8<5?8:10;
+                              dy=.01*math.sin(t*1.6);
+                              note='さみしいな…';
                             } else if(widget.locked){
                               f=11;
                             } else if(widget.senior){

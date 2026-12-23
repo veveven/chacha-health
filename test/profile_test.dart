@@ -3,6 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('ひとこと uses one line at narrow widths and large text sizes',(t)async{
+    for(final (width,scale,expected) in [(230.0,1.0,'茶々からのひとこと'),(120.0,1.0,'ひとこと'),(230.0,2.0,'ひとこと'),(95.0,2.0,'ひとこと')]){
+      await t.pumpWidget(MaterialApp(home:Scaffold(body:MediaQuery(
+        data:MediaQueryData(textScaler:TextScaler.linear(scale)),
+        child:SizedBox(width:width,child:const DefaultTextStyle(style:TextStyle(fontSize:16),child:TipTitle())),
+      ))));
+      final label=t.widget<Text>(find.text(expected));
+      expect(label.maxLines,1);
+      expect(label.softWrap,false);
+      expect(t.takeException(),isNull);
+    }
+  });
   test('目安と任意項目', () {
     expect(fiber('男性', '30〜64歳'), contains('22 g'));
     expect(fiber('女性', '75歳以上'), contains('17 g'));
@@ -35,10 +47,12 @@ void main() {
     expect(find.text('夜に散歩'), findsOneWidget);
     await hit(find.text('設定'));
     expect(find.text('目標体重'), findsNothing);
-    await hit(find.text('アドバイスをミュート'));
+    expect(find.byType(TipTitle),findsOneWidget);
+    expect(find.text('自動更新'),findsOneWidget);
+    await hit(find.text('ミュート'));
     expect(data['profile']!['mute'], true);
     await hit(find.text('ホーム'));
-    expect(find.text('茶々からひとこと'), findsNothing);
+    expect(find.byType(TipTitle), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 }

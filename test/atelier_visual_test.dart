@@ -17,7 +17,6 @@ void main(){
     await t.pumpWidget(const MaterialApp(home:Scaffold(body:SizedBox())));
     final context=t.element(find.byType(Scaffold));
     await t.runAsync(()async{
-      for(final name in ['pet','puppy','meal','puppy-meal']){ for(final band in [1,2]){await tinted('assets/$name.webp',band);} }
       for(final name in ['hall','pet','puppy','place-1','charm1','charm2','charm3','nest1','nest2']){
         await precacheImage(AssetImage('assets/$name.webp'),context);
       }
@@ -32,15 +31,15 @@ void main(){
     await render('ink',[const ColoredBox(color:Colors.black,child:SizedBox(width:1020,height:380,child:Center(child:InkWord(width:600))))]);
     await render('sheets',[
       for(final name in ['pet','puppy','meal','puppy-meal'])
-        SizedBox(width:510,height:510,child:coat('assets/$name.webp',senior:false,band:1))
+        SizedBox(width:510,height:510,child:coat('assets/$name.webp',senior:false))
     ]);
     await render('outfit',[
       for(final pup in [true,false])
-        for(int i=1;i<=3;i++)SizedBox(width:340,child:Lake(puppy:pup,outfit:Outfit(i==1?1:2),style:i,done:0)),
+        for(int i=1;i<=3;i++)SizedBox(width:340,child:Lake(puppy:pup,outfit:const Outfit(),style:i,done:0)),
       for(final pup in [true,false])
-        for(int i=1;i<=2;i++)SizedBox(width:510,height:264,child:Center(child:SizedBox(width:400,height:264,child:WalkFrame(0,1.84,i==2?3:1,const ColoredBox(color:Color(0xffece3d5)),outfit:Outfit(i,i,i),puppy:pup)))),
+        for(int i=1;i<=2;i++)SizedBox(width:510,height:264,child:Center(child:SizedBox(width:400,height:264,child:WalkFrame(0,1.84,i==2?3:1,const ColoredBox(color:Color(0xffece3d5)),outfit:const Outfit(),puppy:pup)))),
       for(final pup in [true,false])
-        for(int i=1;i<=2;i++)SizedBox(width:255,child:Lake(sleeping:true,puppy:pup,outfit:Outfit(1,1,1,i),style:3,done:0)),
+        for(int i=1;i<=2;i++)SizedBox(width:255,child:Lake(sleeping:true,puppy:pup,outfit:Outfit(i),style:3,done:0)),
     ]);
     Widget crop(Widget view,double width,double height,double zoom)=>SizedBox(
       width:width,height:height,child:ClipRect(child:OverflowBox(
@@ -48,14 +47,14 @@ void main(){
         child:Center(child:view))));
     await render('collection',[
       for(final pup in [true,false])
-        for(int i=1;i<=3;i++)crop(Lake(puppy:pup,outfit:Outfit(i==1?1:2),style:i,done:0),340,276,460),
+        for(int i=1;i<=3;i++)crop(Lake(puppy:pup,outfit:const Outfit(),style:i,done:0),340,276,460),
       for(final pup in [true,false])
         for(int i=1;i<=2;i++)SizedBox(width:510,height:190,child:ClipRect(child:FittedBox(fit:BoxFit.cover,
-          alignment:const Alignment(0,.72),child:SizedBox(width:400,height:264,child:WalkFrame(0,1.84,i==2?3:1,const ColoredBox(color:Color(0xffebe4d6)),outfit:Outfit(i,i,i),puppy:pup))))),
+          alignment:const Alignment(0,.72),child:SizedBox(width:400,height:264,child:WalkFrame(0,1.84,i==2?3:1,const ColoredBox(color:Color(0xffebe4d6)),outfit:const Outfit(),puppy:pup))))),
       for(final pup in [true,false])
         for(int i=1;i<=2;i++)SizedBox(width:255,height:160,child:ClipRect(child:OverflowBox(
           alignment:Alignment.bottomCenter,minWidth:376,maxWidth:376,minHeight:228,maxHeight:228,
-          child:Lake(sleeping:true,puppy:pup,outfit:Outfit(1,1,1,i),style:3,done:0)))),
+          child:Lake(sleeping:true,puppy:pup,outfit:Outfit(i),style:3,done:0)))),
     ]);
     await render('hallway',[for(final t in [2.0,4.0,6.8,8.4,9.6,11.5])
       SizedBox(width:340,height:604,child:ThresholdScene(t,false))]);

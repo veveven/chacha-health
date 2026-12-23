@@ -23,11 +23,7 @@ import kotlinx.coroutines.launch
 class MainActivity : FlutterFragmentActivity() {
     private var store: HabitStore? = null
     private var night: android.media.MediaPlayer? = null
-    private var voice: android.media.MediaPlayer? = null
-    private fun hush() { voice?.release(); voice = null }
-    private fun silence() { hush(); night?.release(); night=null }
-    private val calls = listOf(R.raw.woof_0_0, R.raw.woof_0_1, R.raw.woof_1_0,
-        R.raw.woof_1_1, R.raw.woof_2_0, R.raw.woof_2_1)
+    private fun silence() { night?.release(); night=null }
     override fun onPause() { silence(); super.onPause() }
     override fun onDestroy() { silence(); store?.close(); super.onDestroy() }
     private val permission = HealthPermission.getReadPermission(StepsRecord::class)
@@ -42,24 +38,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/voice")
-            .setMethodCallHandler { call, reply ->
-                hush()
-                val id = calls.getOrNull(call.arguments as? Int ?: -1)
-                if (call.method == "play" && id != null && night == null &&
-                    hasWindowFocus() && !isFinishing) {
-                    runCatching {
-                        voice = android.media.MediaPlayer.create(this, id)
-                        voice?.apply {
-                            setVolume(0.42f,0.42f)
-                            setOnCompletionListener { if (voice === it) hush() }
-                            setOnErrorListener { player, _, _ -> if (voice === player) hush(); true }
-                            start()
-                        }
-                    }.onFailure { hush() }
-                }
-                reply.success(null)
-            }
         MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/night")
             .setMethodCallHandler { call, reply ->
                 silence()

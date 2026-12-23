@@ -61,7 +61,6 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
     taps = time - last < .9 ? taps + 1 : 1;
     last = time;
     play(widget.locked||taps>=3?2:1);
-    if(taps==1&&!widget.locked&&!widget.sick&&!napping)widget.care?.call('pat');
     if(taps>=3){taps=0;widget.care?.call('rough');}
   }
 
@@ -122,7 +121,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                     behavior: HitTestBehavior.opaque,
                     onTap: touch,
                     onDoubleTap: widget.premium && !widget.afraid && !widget.sick && !widget.senior && !widget.sleeping && !widget.locked && !napping
-                      ? (){play(6);widget.care?.call('pat');} : null,
+                      ? ()=>play(6) : null,
                     onLongPress: widget.sleeping||widget.locked||widget.afraid||widget.sick?touch:() => play(4),
                     onHorizontalDragEnd: (_) => ball(),
                     child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,outfit:widget.outfit,tag:widget.style,puppy:widget.puppy,senior:widget.senior,sick:widget.sick,afraid:widget.afraid)):AspectRatio(
@@ -290,7 +289,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                           alignment:const Alignment(-1/3,1/3),
                                                           minWidth:box.maxWidth*4,maxWidth:box.maxWidth*4,
                                                           minHeight:box.maxWidth*4,maxHeight:box.maxWidth*4,
-                                                          child:coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',band:widget.outfit.band,senior:widget.senior,sick:widget.sick),
+                                                          child:coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',senior:widget.senior,sick:widget.sick),
                                                         )),
                                                       ),
                                                   ]),
@@ -329,7 +328,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                               ],
                             );
                           },
-                          child: coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',band:widget.outfit.band,senior:widget.senior,sick:widget.sick),
+                          child: coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',senior:widget.senior,sick:widget.sick),
                         ),
                       ),
                     ),

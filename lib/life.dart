@@ -25,6 +25,9 @@ class Life {
   bool get unlocked=>n('farewells')>0;
   bool get sick=>mode=='life' && !gone && v['sick']==true;
   int get days=>n('days');
+  bool get senior=>mode=='life'&&days>=132;
+  bool get afraid=>mode=='life'&&!gone&&(n('stress')>=4||v['unresolved']==true);
+  bool get darkEnding=>gone&&v['unresolved']==true;
   bool get puppy=>mode!='forever' && days<24;
   String get age=>mode=='forever'?'成犬': '${days~/12}歳${days%12}か月';
   String get stage=>puppy?'子犬':mode=='life'&&days>=132?'シニア':'成犬';

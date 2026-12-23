@@ -6,6 +6,28 @@ import 'package:chacha_health/reflection.dart';
 import 'package:chacha_health/meal.dart';
 
 void main(){
+  testWidgets('terminal scene ignores taps and keeps writing',(t)async{
+    var closed=false;
+    await t.pumpWidget(MaterialApp(home:ReflectionScene(gone:true,sound:false,close:()=>closed=true)));
+    await t.pump();
+    await t.pump(const Duration(seconds:17));
+    expect(find.text('どうして'),findsOneWidget);
+    await t.tapAt(const Offset(120,150));
+    await t.pump(const Duration(seconds:4));
+    expect(find.byType(EchoWall),findsOneWidget);
+    await t.pump(const Duration(seconds:25));
+    await t.tapAt(const Offset(120,150));
+    expect(closed,false);
+    expect(find.text('演出を閉じる'),findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+  test('distress and age reflect life state',(){
+    final l=Life({'life':{'mode':'life','stress':5,'days':132,'sick':true}},'2026-01-01');
+    expect(l.afraid&&l.senior&&l.sick,true);
+    l.treat();
+    l.mark('food');
+    expect(l.sick||l.afraid,false);
+  });
   test('age-specific bites and ordinary care',(){
     expect(muzzle(true,3),isNot(muzzle(false,3)));
     final l=Life({},'2026-01-01');

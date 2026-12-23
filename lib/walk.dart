@@ -1,3 +1,4 @@
+import 'coat.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'places.dart';
@@ -6,8 +7,8 @@ int trail(int place) => place == -1 ? 0 : place;
 
 class Walk extends StatefulWidget {
   final int place, tag;
-  final bool puppy;
-  const Walk(this.place, this.tag, {this.puppy=false,super.key});
+  final bool puppy,senior,quiet;
+  const Walk(this.place, this.tag, {this.puppy=false,this.senior=false,this.quiet=false,super.key});
   @override
   State<Walk> createState() => _Walk();
 }
@@ -42,7 +43,7 @@ class _Walk extends State<Walk> with SingleTickerProviderStateMixin {
         child:SizedBox(width:400,height:264,child:AnimatedBuilder(
           animation:clock,
           child:PlaceView(widget.place,night:DateTime.now().hour>=22||DateTime.now().hour<6),
-          builder:(_,background)=>WalkFrame(widget.place,clock.value*seconds,widget.tag,background!,puppy:widget.puppy),
+          builder:(_,background)=>WalkFrame(widget.place,clock.value*seconds,widget.tag,background!,puppy:widget.puppy,senior:widget.senior,quiet:widget.quiet),
         )),
       ))),
       Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
@@ -63,8 +64,8 @@ class WalkFrame extends StatelessWidget {
   final int place, tag;
   final double t;
   final Widget background;
-  final bool puppy;
-  const WalkFrame(this.place,this.t,this.tag,this.background,{this.puppy=false,super.key});
+  final bool puppy,senior,quiet;
+  const WalkFrame(this.place,this.t,this.tag,this.background,{this.puppy=false,this.senior=false,this.quiet=false,super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +78,13 @@ class WalkFrame extends StatelessWidget {
     Offset? leaf, ball, snow;
     double depth=0, spray=0, threat=0;
     String words='おさんぽ、行こう！';
-    if(t<.45){f=4;y=83;}
+    if(senior||quiet){
+      x=218-140*_ease((t-(t-5).clamp(0,2))/(place==30?13:9));
+      y=83-2*math.sin(t*3).abs();
+      f=(t*3).floor()%4;
+      if(t>5&&t<7){f=8;x=218-140*_ease(5/(place==30?13:9));}
+      words=quiet?'少し離れて歩いてね…':f==8?'ひと休みしよう':'ゆっくり行こうね';
+    }else if(t<.45){f=4;y=83;}
     else if(t<2.5){words='るんるん ♪';}
     else if(place==5){
       final approach=_ease((t-2.5)/1.6);
@@ -175,7 +182,7 @@ class WalkFrame extends StatelessWidget {
         ClipRect(child:FractionallySizedBox(
           widthFactor:sniff?2:4,heightFactor:sniff?2:4,
           alignment:sniff?Alignment(f==0?-1:1,-1):Alignment((f%4)*2/3-1,(f~/4)*2/3-1),
-          child:Image.asset(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),fit:BoxFit.fill,gaplessPlayback:true),
+          child:coat(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),senior:senior),
         )))),
       if(caught)Positioned.fill(child:CustomPaint(painter:_Leaf(leaf,t))),
       if(tag>0&&depth<.3)

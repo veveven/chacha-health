@@ -7,7 +7,7 @@ import io.flutter.plugin.common.MethodChannel
 
 // Non-consumable product. No health data is passed to Play.
 class HabitStore(private val activity: Activity, messenger: BinaryMessenger) {
-    private val product = "habit_slots_5"
+    private val product = "chacha_premium"
     private val channel = MethodChannel(messenger,"chacha/habits")
     private var details: ProductDetails? = null
     private var connecting = false

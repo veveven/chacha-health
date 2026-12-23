@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chacha_health/care.dart';
 void main(){
  final start=DateTime(2026,1,1,6);
+ test('recovery thresholds',(){expect(List.generate(12,(i)=>recoveryGoal(i+1)),[1,2,3,3,3,4,4,4,6,6,6,6]);});
  Care later(Care c,int hours)=>Care({'care':c.v},start.add(Duration(hours:hours)));
  test('walk resets toilet but does not clean up',(){
   final dog=Care({},start);
@@ -29,7 +30,7 @@ void main(){
   final dog=later(Care({},start),32);
   expect(dog.locked,true);
   final journal=<String,Data>{'01':{'a':true}};
-  int run()=>dog.recovery(journal,journal.keys.last,['a','b']);
+  int run()=>dog.recovery(journal,journal.keys.last,['a','b','c','d','e','f','g','h','i']);
   expect(run(),0);
   journal['01']!['b']=true;
   expect(run(),1);expect(run(),1);

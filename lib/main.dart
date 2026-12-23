@@ -118,16 +118,21 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       await save('profile',{...profile,'paidSlots':paid});
     }
   }
+  bool get premium=>profile['paidSlots']==true;
+  int get collar {
+    final int selected=profile['tag']??0;
+    return selected==3&&!premium?0:selected;
+  }
   Widget slotOptions(int count)=>ExpansionTile(
     title:Text('習慣の登録枠　$count / ${habitLimit(profile)}'),
-    subtitle:const Text('無料5枠 ・ 広告で＋1枠 ・ 買い切りで＋5枠'),
+    subtitle:const Text('無料5枠 ・ 広告で6枠 ・ 買い切りで12枠'),
     onExpansionChanged:(open){if(open)checkStore();},
     children:[
-      ListTile(title:const Text('テスト広告を見て1枠追加'),
+      if(!premium)ListTile(title:const Text('テスト広告を見て1枠追加'),
         subtitle:const Text('この端末で1回限り'),
         trailing:profile['adSlot']==true?const Icon(Icons.check_circle,color:green):
           TextButton(onPressed:busy||watching?null:()=>earn('slot'),child:Text(watching?'読込中':'広告を見る'))),
-      ListTile(title:const Text('5枠追加（買い切り）'),
+      ListTile(title:const Text('茶々プレミアム（買い切り）'),
         subtitle:Text(profile['paidSlots']==true?'購入済み':switch(storeStatus){
           'pending'=>'お支払いの完了を待っています',
           'opening'=>'Google Playで確認中',
@@ -137,6 +142,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         }),
         trailing:storeStatus=='ready'&&profile['paidSlots']!=true?
           TextButton(onPressed:busy?null:buySlots,child:Text(storePrice??'価格を確認')):null),
+      const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('広告視聴なしで合計12枠。限定の部屋・首輪飾り・ベッド・よろこびジャンプと、記録日の習慣別達成率が使えます。')),
       TextButton(onPressed:checkStore,child:const Text('購入状況を確認・復元')),
     ]);
   bool syncing=false;
@@ -368,7 +374,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(key=='walk'){
       if(pet.asleep(DateTime.now()))return;
       final place=currentPlace(profile['place'] as int?,points(widget.data)+steps.bonus);
-      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),profile['tag']??0,puppy:life.puppy));
+      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),collar,puppy:life.puppy));
     }
     life.mark(key);
     pet.act(key,DateTime.now());
@@ -698,7 +704,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(pet.locked&&items.isEmpty)items.addAll(choices({}));
     final done = items.keys.where((h) => row[h] == true).length;
     final total = points(data)+steps.bonus;
-    final place=currentPlace(profile['place'] as int?,total);
+    final place=premium&&profile['place']==-2?-2:currentPlace(profile['place'] as int?,total);
     final goal = data['profile']?['goal'];
     final weight = row['weight'];
     final now = DateTime.parse(day);
@@ -706,7 +712,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       7,
       (i) => date(DateTime(now.year, now.month, now.day - i)),
     );
-    final style = (data['profile']?['tag'] as int?) ?? 0;
+    final style = collar;
     final dates = List.generate(
       range,
       (i) => date(DateTime(now.year, now.month, now.day - range + 1 + i)),
@@ -763,7 +769,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final checks = panel([
       if(pet.locked)ListTile(
         title:const Text('茶々と仲直りしよう'),
-        subtitle:Text('習慣をあと${6-progress}個達成すると編集できます。翌日にも引き継げます。'),
+        subtitle:Text('習慣をあと${recoveryGoal(items.length)-progress}個達成すると編集できます。翌日にも引き継げます。'),
       ),
 
       ListTile(
@@ -789,7 +795,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       if (tab == 1)
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text('鉛筆で例を変更できます。「散歩」は朝と晩に分けて登録できます。'),
+          child: Text('朝・昼・晩・いつでもの合計です。時間を決めない習慣は「いつでも」に。鉛筆で変更できます。'),
         ),
       for(final period in periods)
         if(items.keys.any((k)=>periodOf(profile,k)==period))...[
@@ -821,7 +827,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           label: const Text('習慣を追加'),
         ),
     ]);
-    final lake = Lake(puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
+    final lake = Lake(premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
       style: style,
       done: done,
       stats: Column(
@@ -961,9 +967,21 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         chart,
         checks,
       ],
-      [checks, if(!life.gone)Lake(puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
+      [checks, if(!life.gone)Lake(premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
       [
         chart,
+        if(premium)panel([
+          ExpansionTile(title:const Text('習慣別の達成率 ・ 直近30日'),
+            subtitle:const Text('習慣を記録した日のうち、その項目があった日を集計'),
+            children:[
+              for(final item in items.entries)Builder(builder:(_){
+                final (n,d)=recordedRate(data,List.generate(30,(i)=>date(DateTime(now.year,now.month,now.day-i))),item.key);
+                return ListTile(title:Text('${periodOf(profile,item.key)} ・ ${item.value}'),
+                  subtitle:LinearProgressIndicator(value:d==0?0:n/d),
+                  trailing:Text(d==0?'未記録':'$n/$d日 ・ ${(n*100/d).round()}%'));
+              }),
+            ]),
+        ]),
         const Text('直近7日間 ・ 日付を選んで修正'),
         panel([
           for (final d in week)
@@ -991,17 +1009,17 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       ],
       [
         if(life.gone)modesPanel() else ...[
-        Lake(puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
+        Lake(premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
         const SizedBox(height: 12),
         const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),
         const SizedBox(height: 12),
-        const Text('首輪の飾り  ・  無料'),
+        Text(premium?'首輪の飾り':'首輪の飾り  ・  無料'),
         Wrap(
           spacing: 6,
           children: [
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < (premium?4:3); i++)
               ChoiceChip(
-                label: Text(['なし', 'お花', '星'][i]),
+                label: Text(['なし', 'お花', '星','宝石'][i]),
                 selected: style == i,
                 onSelected: busy
                     ? null
@@ -1010,6 +1028,15 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ],
         ),
         const SizedBox(height: 12),
+        ],
+        if(premium)...[
+          SwitchListTile(title:const Text('限定・夜空のベッド'),value:profile['luxury']==true,
+            onChanged:busy?null:(v)=>save('profile',{...profile,'luxury':v})),
+          ListTile(leading:const SizedBox(width:62,height:46,child:PlaceView(-2)),
+            title:const Text('夕暮れの山荘'),subtitle:const Text('茶々プレミアム'),
+            trailing:Icon(place==-2?Icons.check_circle:Icons.chevron_right),
+            onTap:busy?null:()=>save('profile',{...profile,'place':-2})),
+          const Text('起きている茶々をダブルタップすると、よろこびジャンプ！'),
         ],
         Text('背景を選ぶ ・ 合計 $total 個（絆ボーナス ${steps.bonus} 個）'),
         const SizedBox(height: 14),

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 typedef Data = Map<String,dynamic>;
+int recoveryGoal(int count) => count <= 3 ? max(count,1) : count <= 5 ? 3 : count <= 8 ? 4 : 6;
 class Care {
   final Data v;
   static const hour=3600000;
@@ -59,7 +60,7 @@ class Care {
         if(e.value[id]==true && !(e.key==v['since'] && v['existing'].contains(id)))count++;
       }
     }
-    if(count>=6){
+    if(count>=recoveryGoal(ids.length)){
       v.remove('since');v.remove('existing');v['locked']=false;v['mood']=70;
       say('ありがとう。もう仲直りだよ！');
     }

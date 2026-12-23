@@ -2,12 +2,13 @@ import 'package:chacha_health/main.dart';
 import 'package:chacha_health/habit_options.dart';
 import 'package:flutter_test/flutter_test.dart';
 void main(){
-  test('5 standard slots plus one advertising and five purchased',(){
+  test('default time and history',(){expect(periodOf({},'a'),'いつでも'); expect(recordedRate({'1':{'a':true},'2':{'targets':['a']}},['1','2','3'],'a'),(1,2));});
+  test('5 standard slots plus one advertising and twelve total with premium',(){
     expect(choices({}).length,5);
     expect(habitLimit({}),5);
     expect(habitLimit({'adSlot':true}),6);
-    expect(habitLimit({'paidSlots':true}),10);
-    expect(habitLimit({'paidSlots':true,'adSlot':true}),11);
+    expect(habitLimit({'paidSlots':true}),12);
+    expect(habitLimit({'paidSlots':true,'adSlot':true}),12);
   });
   test('same name at different times with separate checks',(){
     final items={'a':'散歩','b':'散歩'};

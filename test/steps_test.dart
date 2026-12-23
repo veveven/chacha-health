@@ -24,10 +24,10 @@ void main(){
     expect(s.credit('b',1000),1);
     expect(s.bond,4);
   });
-  test('seven calendar days since opt-in',(){
+  test('today plus seven days since opt-in',(){
     final s=Steps({'stepStart':'2026-12-30'});
     expect(s.dates('2027-01-01',true),['2027-01-01','2026-12-31','2026-12-30']);
-    expect(s.dates('2027-01-12',true).length,7);
+    expect(s.dates('2027-01-12',true).length,8);
     expect(s.dates('2027-01-12',false),['2027-01-12']);
   });
 }

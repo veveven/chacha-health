@@ -140,8 +140,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         v['sick']=id=='病気';
         if(id=='子犬'||id=='成犬'||id=='シニア')v['days']=id=='子犬'?0:id=='成犬'?36:144;
         pet.v.addAll({'awake':id=='睡眠'?0:now+3600000,'debt':id=='睡眠'?360:0,
-          'locked':id=='不機嫌','mood':id=='不機嫌'?0:80,'dirty':id=='トイレ',
+          'locked':id=='不機嫌','mood':id=='不機嫌'?0:id=='ストレス限界直前'?4:80,'dirty':id=='トイレ',
           'jerky':99,'bone':99});
+        pet.v.remove('until');
         if(id=='睡眠')pet.v['forceSleep']=true;else pet.v.remove('forceSleep');
       }
       tab=0;
@@ -259,7 +260,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         final updated=Care({...profile,'care':pet.v},DateTime.now());
         updated.act('walk',DateTime.now());
         if(added>1)updated.mood(10*(added-1));
-        updated.say(walkPhrase(count!));
+        updated.say(life.sick?'今日は休ませてね…':walkPhrase(count!));
         final updatedLife=Life({...profile,'life':life.v},day)..mark('walk');
         next['care']=updated.v;
         next['life']=updatedLife.v;
@@ -379,7 +380,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       if(value!=null&&kcal==null)const Text('身長と体重を登録すると両方の目安が出ます。'),
       Text('昨日までの7日間　平均 ${week.average??"—"} 歩（${week.counts.length}日分）'),
       if(!steps.manualGoal&&week.counts.length<7)const Text('7日分そろうと目標を提案します。'),
-      if(ratio>=1&&!life.gone&&profile['mute']!=true)const Text('茶々「今日もいっぱい歩いたね！」'),
+      if(ratio>=1&&!life.afraid&&!life.sick&&!life.gone&&profile['mute']!=true)const Text('茶々「今日もいっぱい歩いたね！」'),
       if(week.due)reviewCard(week),
     ]);
   }
@@ -402,6 +403,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.paused&&life.darkEnding&&life.v['reflection']==true){
+      setState((){life.v['reflection']=false;tab=0;});
+    }
     foreground=state==AppLifecycleState.resumed;
     if(foreground){refreshTips();syncClock(resume:true);}
     if(foreground && (storeStatus=="pending"||storeStatus=="opening"||profile["paidSlots"]==true))checkStore();
@@ -442,6 +446,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       const Icon(Icons.local_florist_outlined,color:green,size:34),
       const Text('茶々とのお別れ',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
       Text(life.v['memory'],textAlign:TextAlign.center),
+      if(life.darkEnding)const Padding(padding:EdgeInsets.all(20),child:Text('どうして',style:TextStyle(color:Color(0xff970c17),fontSize:22))) else
       const Padding(padding:EdgeInsets.all(16),child:Text('お散歩で見つけた葉っぱも、一緒にお昼寝した日も、ずっと大切な思い出だよ。ありがとう。\n　　　　　　　　　茶々より')),
       if(life.n('farewells')==1)
         const Text('「ずっと一緒」が解放されました',textAlign:TextAlign.center,style:TextStyle(color:green,fontWeight:FontWeight.bold)),
@@ -491,10 +496,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       });
     }
     if(key=='walk'){
-      if(pet.asleep(DateTime.now()))return;
+      if(pet.asleep(DateTime.now())||life.sick)return;
       final place=currentPlace(profile['place'] as int?,points(widget.data)+steps.bonus);
-      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),collar,puppy:life.puppy));
+      showDialog<void>(context:nav.currentState!.overlay!.context,builder:(_)=>Walk(trail(place),collar,puppy:life.puppy,senior:life.senior,quiet:life.afraid));
     }
+    if(key=='play'&&life.afraid)key='rough';
     if(key=='rough'&&life.mode!='life')return;
     if(key=='rough'||key=='wake'||(key=='play'&&pet.locked)){
       life.disturb(DateTime.now().millisecondsSinceEpoch);
@@ -540,11 +546,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final sleeping=pet.asleep(DateTime.now());
     Widget button(String title,String key,IconData icon)=>TextButton.icon(
       icon:Icon(icon,size:18),label:Text(title),
-      onPressed:busy||watching||meal!=null||(sleeping&&key!='clean')?null:()=>act(key),
+      onPressed:busy||watching||meal!=null||(key=='walk'&&life.sick)||(sleeping&&key!='clean')?null:()=>act(key),
     );
     return panel([
       ListTile(leading:const Icon(Icons.pets,color:green),
-        title:Text(meal==null?pet.line(DateTime.now()):meal=='food'?'もぐもぐ…':'はむっ、かみかみ…'),
+        title:Text(meal==null?(life.afraid?'こわいよ… 近づかないで。':life.sick?'横になっていたいな…':pet.line(DateTime.now())):meal=='food'?'もぐもぐ…':'はむっ、かみかみ…'),
         subtitle:pet.dirty?const Text('室内トイレのお掃除が必要です'):null),
       Wrap(alignment:WrapAlignment.center,children:[
         button('散歩','walk',Icons.directions_walk),
@@ -595,7 +601,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if (busy) return;
     setState(() => busy = true);
     try {
-      await widget.write(key, row);
+      // A terminal scene belongs only to this foreground session.
+      final stored=key=='profile'&&row['life']?['gone']==true&&row['life']?['reflection']==true
+          ? <String,dynamic>{...row,'life':{...Map<String,dynamic>.from(row['life']),'reflection':false}}:row;
+      await widget.write(key, stored);
       if (mounted) setState(() => widget.data[key] = row);
     } catch (_) {
       if (mounted)
@@ -978,7 +987,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           label: const Text('習慣を追加'),
         ),
     ]);
-    final lake = Lake(premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
+    final lake = Lake(senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,
       style: style,
       done: done,
       stats: Column(
@@ -1114,11 +1123,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         metrics,
         stepSummary(),
         if(!life.gone)carePanel(),
-        if (!life.gone && profile["mute"] != true) tips(),
+        if (!life.gone && !life.afraid && !life.sick && profile["mute"] != true) tips(),
         chart,
         checks,
       ],
-      [checks, if(!life.gone)Lake(premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
+      [checks, if(!life.gone)Lake(senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done)],
       [
         chart,
         if(premium)panel([
@@ -1160,7 +1169,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       ],
       [
         if(life.gone)modesPanel() else ...[
-        Lake(premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
+        Lake(senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,luxury:premium&&profile['luxury']==true,puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,bed:pet.bed,care:act,style: style, done: done),
         const SizedBox(height: 12),
         const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),
         const SizedBox(height: 12),
@@ -1272,7 +1281,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         modesPanel(),
         if(life.mode=='life')panel([
           SwitchListTile(title:const Text('いのちモードの演出音'),
-            subtitle:const Text('嫌がる茶々に何度も触れると、怖い映像や音が流れます。演出は途中で閉じられます。'),
+            subtitle:const Text('嫌がる茶々に何度も触れると、怖い映像や音が流れます。お別れ時の演出はホームに戻ると終了します。'),
             value:profile['nightAudio']!=false,onChanged:busy?null:(v)=>save('profile',{...profile,'nightAudio':v})),
         ]),
         const Text(

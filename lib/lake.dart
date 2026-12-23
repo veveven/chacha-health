@@ -1,3 +1,4 @@
+import 'coat.dart';
 import 'puppy_sleep.dart';
 import 'places.dart';
 import 'meal.dart';
@@ -13,9 +14,9 @@ class Lake extends StatefulWidget {
   final ValueChanged<String>? care;
   final int place;
   final String? meal;
-  final bool puppy;
+  final bool puppy,senior,sick,afraid;
   final bool premium,luxury;
-  const Lake({this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
+  const Lake({this.senior=false,this.sick=false,this.afraid=false,this.premium=false,this.luxury=false,this.puppy=false,this.place=-1,this.meal,this.sleeping=false,this.locked=false,this.bed=false,this.care,super.key, this.stats, required this.style, required this.done});
   @override
   State<Lake> createState() => _Lake();
 }
@@ -34,6 +35,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
   }
 
   void ball(){
+    if(widget.sick)return;
     if(widget.sleeping){touch();return;}
     widget.care?.call('play');
     play(widget.locked?2:3);
@@ -41,6 +43,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
   double caress = -100;
   bool napping = false;
   void touch() {
+    if(widget.afraid&&!widget.sleeping){play(2);widget.care?.call('rough');return;}
     if (widget.puppy && (widget.sleeping || napping)) {
       caress = time;
       if (!widget.sleeping) return;
@@ -62,6 +65,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Lake old) {
     super.didUpdateWidget(old);
+    if(widget.sick!=old.sick||widget.senior!=old.senior||widget.afraid!=old.afraid){action=0;start=-100;taps=0;}
     if (!widget.locked && widget.done > old.done) play(1);
   }
 
@@ -114,11 +118,11 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                   child: IgnorePointer(ignoring:widget.meal!=null,child:GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: touch,
-                    onDoubleTap: widget.premium && !widget.sleeping && !widget.locked && !napping
+                    onDoubleTap: widget.premium && !widget.afraid && !widget.sick && !widget.senior && !widget.sleeping && !widget.locked && !napping
                       ? ()=>play(6) : null,
-                    onLongPress: widget.sleeping||widget.locked?touch:() => play(4),
+                    onLongPress: widget.sleeping||widget.locked||widget.afraid||widget.sick?touch:() => play(4),
                     onHorizontalDragEnd: (_) => ball(),
-                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,puppy:widget.puppy)):AspectRatio(
+                    child: widget.meal!=null?AspectRatio(aspectRatio:wide?1.65:1,child:Meal(widget.meal!,puppy:widget.puppy,senior:widget.senior,sick:widget.sick,afraid:widget.afraid)):AspectRatio(
                       aspectRatio: wide ? 1.65 : 1,
                       child: RepaintBoundary(
                         child: AnimatedBuilder(
@@ -129,7 +133,16 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                             double dx = 0, dy = 0;
                             bool mirror = false;
                             String note = '';
-                            if(widget.sleeping){
+                            if(widget.afraid&&!widget.sleeping){
+                              f=11;
+                              dx=.065+.006*math.sin(t*31);
+                              dy=.015+.004*math.sin(t*22);
+                              note=dt<2?'こわい…':'…';
+                            }else if(widget.sick){
+                              f=widget.sleeping||t%11>3?9:8;
+                              dy=.018+.009*math.sin(t*3.6);
+                              note=dt<2?'つらい…':'はぁ…';
+                            }else if(widget.sleeping){
                               f=9;
                               dy=widget.puppy ? 0 : .006*math.sin(t*2);
                               note=action==5&&dt<1?'ぴくっ':'Zzz';
@@ -138,6 +151,21 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                               note = dt < 1 ? 'むっ！' : 'ぷいっ';
                             } else if(widget.locked){
                               f=11;
+                            } else if(widget.senior){
+                              final u=t%26;
+                              if(dt<3&&action==1){
+                                f=5;note='ふぅ…';
+                              }else if(action==4&&dt<8||u>18){
+                                f=9;note='Zzz';
+                              }else if(u<7){
+                                f=8;
+                              }else if(u<15){
+                                final a=(u-7)/8;
+                                f=(a*20).floor()%4;
+                                dx=.07*math.cos(a*math.pi*2);
+                                mirror=a>.5;
+                                dy=-.005*math.sin(a*20*math.pi).abs();
+                              }else{f=5;}
                             } else if (action == 6 && dt < 2.1) {
                               final phase=(dt%.7)/.7;
                               f=phase<.2?12:phase<.8?7:6;
@@ -229,7 +257,10 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                         dx * (wide ? 1.9 : 1),
                                         .047 + dy,
                                       ),
-                                      child: Transform.flip(
+                                      child: Transform.scale(
+                                        alignment:Alignment.bottomCenter,
+                                        scaleY:widget.sick?1+.025*math.sin(3.6*t):widget.senior?.94+.012*math.sin(1.65*t):1,
+                                        child: Transform.flip(
                                         flipX: mirror,
                                         child: Stack(
                                           children: [
@@ -260,7 +291,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                                           alignment:const Alignment(-1/3,1/3),
                                                           minWidth:box.maxWidth*4,maxWidth:box.maxWidth*4,
                                                           minHeight:box.maxWidth*4,maxHeight:box.maxWidth*4,
-                                                          child:Image.asset(widget.puppy?'assets/puppy.webp':'assets/pet.webp',fit:BoxFit.fill),
+                                                          child:coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',senior:widget.senior,sick:widget.sick),
                                                         )),
                                                       ),
                                                   ]),
@@ -293,7 +324,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                       ),
                                     ),
                                   ),
-                                ),
+                                )),
                                 if (note.isNotEmpty)
                                   Positioned(
                                     right: 14,
@@ -316,10 +347,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                               ],
                             );
                           },
-                          child: Image.asset(
-                            widget.puppy?'assets/puppy.webp':'assets/pet.webp',
-                            fit: BoxFit.fill,
-                          ),
+                          child: coat(widget.puppy?'assets/puppy.webp':'assets/pet.webp',senior:widget.senior,sick:widget.sick),
                         ),
                       ),
                     ),
@@ -333,7 +361,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
             bottom: 0,
             child: IconButton.filledTonal(
               tooltip: 'ボールで遊ぶ',
-              onPressed: widget.meal==null?ball:null,
+              onPressed: widget.meal==null&&!widget.sick?ball:null,
               icon: const Icon(Icons.sports_tennis, size: 20),
             ),
           ),

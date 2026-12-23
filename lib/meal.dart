@@ -1,3 +1,4 @@
+import 'coat.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -7,8 +8,8 @@ Offset muzzle(bool puppy,int frame)=>(puppy
 
 class Meal extends StatelessWidget {
   final String kind;
-  final bool puppy;
-  const Meal(this.kind,{this.puppy=false,super.key});
+  final bool puppy,senior,sick,afraid;
+  const Meal(this.kind,{this.puppy=false,this.senior=false,this.sick=false,this.afraid=false,super.key});
   @override
   Widget build(BuildContext context) => Center(
     child:AspectRatio(aspectRatio:1,
@@ -16,7 +17,7 @@ class Meal extends StatelessWidget {
         tween:Tween(begin:0.0,end:1.0),
         duration:const Duration(milliseconds:3500),
         builder:(_,t,child){
-          final cycles=kind=='food'?3:kind=='jerky'?2:4;
+          final cycles=sick||afraid?1:senior?2:kind=='food'?3:kind=='jerky'?2:4;
           final phase=(t*cycles)%1;
           final frame=t>.91?3:phase<.17?0:phase<.32?1:phase<.65?
               ((phase*18).floor().isEven?2:1):phase<.8?0:3;
@@ -25,20 +26,20 @@ class Meal extends StatelessWidget {
               widthFactor:.8,heightFactor:.05,
               child:DecoratedBox(decoration:BoxDecoration(color:Color(0x302d180b),
                 borderRadius:BorderRadius.all(Radius.circular(60)))))),
-            if(kind=='food')CustomPaint(painter:_Food(kind,t,frame,puppy,back:true)),
+            if(kind=='food')CustomPaint(painter:_Food(kind,t,frame,puppy,cycles,back:true)),
             ClipRect(child:FractionallySizedBox(widthFactor:2,heightFactor:2,
               alignment:Alignment(frame.isEven?-1:1,frame<2?-1:1),
               child:child)),
-            CustomPaint(painter:_Food(kind,t,frame,puppy)),
+            CustomPaint(painter:_Food(kind,t,frame,puppy,cycles)),
             Align(alignment:const Alignment(-.68,-.87),
               child:DecoratedBox(decoration:BoxDecoration(color:Colors.white,
                 borderRadius:BorderRadius.circular(14)),
                 child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),
-                  child:Text(t>.9?'満足♡':kind=='food'?'もぐもぐ':kind=='bone'?'かじかじ':'はむっ',
+                  child:Text(sick||afraid?'少しずつ…':t>.9?'満足♡':kind=='food'?'もぐもぐ':kind=='bone'?'かじかじ':'はむっ',
                     style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold,color:Color(0xff66452c)))))),
           ]);
         },
-        child:Image.asset(puppy?'assets/puppy-meal.webp':'assets/meal.webp',fit:BoxFit.fill),
+        child:coat(puppy?'assets/puppy-meal.webp':'assets/meal.webp',senior:senior,sick:sick),
       )),
   );
 }
@@ -49,7 +50,8 @@ class _Food extends CustomPainter {
   final int frame;
   final bool puppy;
   final bool back;
-  _Food(this.kind,this.t,this.frame,this.puppy,{this.back=false});
+  final int cycles;
+  _Food(this.kind,this.t,this.frame,this.puppy,this.cycles,{this.back=false});
   @override
   void paint(Canvas c,Size size){
     c.scale(size.width/250,size.height/250);
@@ -74,7 +76,7 @@ class _Food extends CustomPainter {
       }
       c.drawCircle(const Offset(40,220),3,p..color=Colors.white);
     }else if(t<.9){
-      final held=t>=(kind=='jerky' ? .17/2 : .17/4);
+      final held=t>=.17/cycles;
       final pos=held?bite:dish;
       c.translate(pos.dx,pos.dy);
       c.rotate(held?-.35+math.sin(45*t)*.06:0);

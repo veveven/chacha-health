@@ -1,3 +1,4 @@
+import 'benefits.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
@@ -5,7 +6,7 @@ const pieces=['ベッド'];
 const looks=[['使わない','ミルクティー','月夜のベルベット']];
 const keys=['bedding'];
 bool owns(Map profile,int part,int tier)=>tier==0||
-  (tier==2?profile['paidSlots']==true:profile['giftbedding']==true||profile['care']?['bed']==true);
+  (tier==2?premiumAccess(profile):profile['giftbedding']==true||profile['care']?['bed']==true);
 class Outfit{
   final int bedding;
   const Outfit([this.bedding=0]);

@@ -6,7 +6,7 @@ import 'package:chacha_health/threshold.dart';
 
 void main(){
   test('reward and premium ownership are independent',(){
-    for(int i=0;i<4;i++){
+    for(int i=0;i<1;i++){
       final p=<String,dynamic>{keys[i]:1};
       expect(Outfit.read(p).at(i),0);
       p['gift${keys[i]}']=true;
@@ -35,8 +35,8 @@ void main(){
     addTearDown(t.view.resetDevicePixelRatio);
     final profile=<String,dynamic>{};
     await t.pumpWidget(MaterialApp(home:Scaffold(body:FittingRoom(profile,1,true,false,null))));
-    for(int index=0;index<4;index++){
-      await t.tap(find.text(pieces[index]));
+    for(int index=0;index<1;index++){
+      expect(find.text('茶々のベッド'),findsOneWidget);
       await t.pump();
       await t.pump(const Duration(milliseconds:300));
       for(int tier=1;tier<=2;tier++){

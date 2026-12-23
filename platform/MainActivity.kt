@@ -1,6 +1,14 @@
 package com.veveven.chacha_health
 
 import android.app.Activity
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import android.os.Build
 import android.os.Bundle
 import android.os.ext.SdkExtensions
@@ -23,11 +31,7 @@ import kotlinx.coroutines.launch
 class MainActivity : FlutterFragmentActivity() {
     private var store: HabitStore? = null
     private var night: android.media.MediaPlayer? = null
-    private var voice: android.media.MediaPlayer? = null
-    private fun hush() { voice?.release(); voice = null }
-    private fun silence() { hush(); night?.release(); night=null }
-    private val calls = listOf(R.raw.woof_0_0, R.raw.woof_0_1, R.raw.woof_1_0,
-        R.raw.woof_1_1, R.raw.woof_2_0, R.raw.woof_2_1)
+    private fun silence() { night?.release(); night=null }
     override fun onPause() { silence(); super.onPause() }
     override fun onDestroy() { silence(); store?.close(); super.onDestroy() }
     private val permission = HealthPermission.getReadPermission(StepsRecord::class)
@@ -40,25 +44,44 @@ class MainActivity : FlutterFragmentActivity() {
         reply?.success(if (permission in granted) "ok" else "denied")
     }
 
+    private fun clubStorage(text: String, saving: Boolean): String {
+        val alias = "chacha.club.v1"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = store.getKey(alias, null) as? SecretKey ?: run {
+            check(saving)
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(KeyGenParameterSpec.Builder(alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build())
+            generator.generateKey()
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        if (saving) {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            check(cipher.iv.size == 12)
+            return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
+        }
+        val raw = Base64.decode(text, Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 0, 12))
+        return String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8)
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/voice")
+        MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/club")
             .setMethodCallHandler { call, reply ->
-                hush()
-                val id = calls.getOrNull(call.arguments as? Int ?: -1)
-                if (call.method == "play" && id != null && night == null &&
-                    hasWindowFocus() && !isFinishing) {
-                    runCatching {
-                        voice = android.media.MediaPlayer.create(this, id)
-                        voice?.apply {
-                            setVolume(0.42f,0.42f)
-                            setOnCompletionListener { if (voice === it) hush() }
-                            setOnErrorListener { player, _, _ -> if (voice === player) hush(); true }
-                            start()
+                lifecycleScope.launch {
+                    try {
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            clubStorage(call.arguments as String, call.method == "save")
                         }
-                    }.onFailure { hush() }
+                        reply.success(result)
+                    } catch (_: Exception) {
+                        reply.error("storage", "Club storage unavailable", null)
+                    }
                 }
-                reply.success(null)
             }
         MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/night")
             .setMethodCallHandler { call, reply ->

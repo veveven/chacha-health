@@ -37,10 +37,3 @@ xml = xml.replace("</application>",'''    <activity android:name=".StepsPrivacyA
         </activity-alias>
     </application>''')
 manifest.write_text(xml)
-
-raw=src/'res/raw'
-raw.mkdir(parents=True,exist_ok=True)
-for age in range(3):
-    for excited in range(2):
-        sound=Path(f'platform/woof_{age}_{excited}.ogg')
-        shutil.copyfile(sound,raw/sound.name)

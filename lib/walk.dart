@@ -175,18 +175,18 @@ class WalkFrame extends StatelessWidget {
     }
     final pose=sniff?16+f:f;
     final fit=rig(puppy,pose);
-    final anchor=(outfit.vest==0?fit.right:fit.back)*(160/110)-const Offset(80,80);
+    final anchor=fit.right*(160/110)-const Offset(80,80);
     final neck=Offset(x+80+anchor.dx*math.cos(turn)-anchor.dy*math.sin(turn),
       y+80+anchor.dy*math.cos(turn)+anchor.dx*math.sin(turn));
     final caught=leaf!=null&&f==12;
     return Stack(clipBehavior:Clip.hardEdge,children:[
       Positioned.fill(child:background),
-      Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,caught?null:leaf,threat,place,depth,outfit.lead))),
+      Positioned.fill(child:CustomPaint(painter:_Scene(t,neck,caught?null:leaf,threat,place,depth))),
       Positioned(left:x,top:y,width:160,height:160,child:Transform.rotate(angle:turn,child:Stack(fit:StackFit.expand,children:[
         ClipRect(child:FractionallySizedBox(
           widthFactor:sniff?2:4,heightFactor:sniff?2:4,
           alignment:sniff?Alignment(f==0?-1:1,-1):Alignment((f%4)*2/3-1,(f~/4)*2/3-1),
-          child:coat(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),band:outfit.band,senior:senior),
+          child:coat(sniff?(puppy?'assets/puppy-meal.webp':'assets/meal.webp'):(puppy?'assets/puppy.webp':'assets/pet.webp'),senior:senior),
         )),
         Gear(outfit,tag,pose,puppy,t,walking:true),
       ]))),
@@ -205,19 +205,12 @@ class _Scene extends CustomPainter {
   final Offset neck;
   final Offset? leaf;
   final int place;
-  final int lead;
-  _Scene(this.t,this.neck,this.leaf,this.threat,this.place,this.depth,this.lead);
+  _Scene(this.t,this.neck,this.leaf,this.threat,this.place,this.depth);
 
   @override
   void paint(Canvas c,Size size){
     final p=Paint()..strokeCap=StrokeCap.round;
     c.drawOval(Rect.fromCenter(center:Offset(neck.dx+18,224),width:126,height:14),p..color=Colors.black26);
-    final end=Offset.lerp(const Offset(410,54),neck,_ease(t/.42))!;
-    final leash=Path()..moveTo(406,42)..quadraticBezierTo(
-      end.dx+40,end.dy-64+8*math.sin(t*5),end.dx,end.dy);
-    strap(c,leash,lead,lead==0?4:6);
-    c.drawCircle(end,4,p..style=PaintingStyle.stroke..color=brass..strokeWidth=2);
-    p.style=PaintingStyle.fill;
     if(t>.6&&t<2.5){
       for(int i=0;i<2;i++){
         final a=(t+i*.5)%1;
@@ -256,7 +249,7 @@ class _Scene extends CustomPainter {
     }
   }
   @override
-  bool shouldRepaint(_Scene old)=>old.t!=t||old.place!=place||old.lead!=lead||old.neck!=neck;
+  bool shouldRepaint(_Scene old)=>old.t!=t||old.place!=place||old.neck!=neck;
 }
 
 class _Powder extends CustomPainter {

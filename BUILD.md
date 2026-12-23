@@ -10,7 +10,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
 
-0.9.4 のアプリ ID は com.veveven.chacha_health.preview094 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
+0.9.5 のアプリ ID は com.veveven.chacha_health.preview095 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
 
 
 ## お世話の試用
@@ -27,7 +27,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 0.8 は Android プロジェクト生成後に python3 platform/setup.py を実行する。Android 14 以上かつ SDK Extension 20 以上でヘルスコネクトの歩数の読み取りを選択可能。端末のタイムゾーンで日別集計し、今日の新たな千歩単位のみ散歩に反映する。バックグラウンド読み取り、書き込み、GPS は使用しない。公開前に Play Console の健康関連申告とプライバシーポリシーを確認する。
 Android版のインストールにはAndroid 8.0以上が必要。旧Androidでは歩数は手入力。
 
-習慣の有料枠は Google Play の消費しない一回限りの商品 chacha_premium。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview094。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。
+習慣の有料枠は Google Play の消費しない一回限りの商品 chacha_premium。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview095。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。
 
 ## 歩数目標
 昨日までの連続7日が揃ったときに提案。初回は平均＋500歩、以降は確認日から7日後以降に達成日数で再提案する。未計測と0歩を区別し、当日は除く。年齢区分の参考値は厚生労働省「健康づくりのための身体活動・運動ガイド2023」 https://www.mhlw.go.jp/content/001194020.pdf 。増減幅や判定日はアプリ独自の設定。歩幅と速度は仮定値。体重は目標に影響しない。
@@ -35,3 +35,8 @@ Android版のインストールにはAndroid 8.0以上が必要。旧Androidで�
 ## ひとこと配信
 assets/tips.json の spring / summer / autumn / winter / all に文章を追加し、根拠と季節を確認して main にマージすると既存の0.9.3以降に反映される。ファイル全体を置き換えるので残す文章も含める。UTF-8、128 KiB以内、各区分1〜500件、1件160文字以内。健康情報は公的な資料で確認し、必要なら出典表示も更新する。日本の季節を使用。公開のため個人情報は含めない。
 アプリは起動・復帰・日付変更時にGitHubの公開ファイルを取得し、成功した日は自動再取得しない。失敗時は最後の正常な内容を使う。手動確認も可能。GitHubには通信上IPアドレス等が伝わる。健康データは送らない。
+
+## 0.9.5 検証手順
+Android を生成したら python3 platform/setup.py と python3 platform/night.py を実行する。後者はオリジナルの14秒の環境音を raw に生成する。
+確認版のみ --dart-define=CHACHA_LAB=true を指定。配布用ストアビルドでは指定しない。設定から管理者モードに入り、右上のフラスコで状態を選ぶ。記録・購入・歩数は検証専用のメモリ内で完結。左上の×で終了する。
+いのちモード限定で、短時間の3連続タップ、睡眠妨害、拒否中の遊びを45秒以内の間隔で6回繰り返したときに演出。直接寿命は減らさない。食事か散歩で解消しないままお別れした場合にも演出する。自動の歩数による散歩も含む。

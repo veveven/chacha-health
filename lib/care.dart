@@ -41,7 +41,7 @@ class Care {
   bool get locked=>v['locked']==true;
   bool get bed=>v['bed']==true;
   static bool night(DateTime d)=>d.hour>=22||d.hour<6;
-  bool asleep(DateTime d)=>d.millisecondsSinceEpoch>=n('awake') &&
+  bool asleep(DateTime d)=>v['forceSleep']==true||d.millisecondsSinceEpoch>=n('awake') &&
       (night(d)|| (n('debt')>0 && d.minute<25));
   void mood(int change){
     if(locked)return;
@@ -86,6 +86,7 @@ class Care {
   }
   void act(String key,DateTime now){
     if(key=='wake'){
+      v.remove('forceSleep');
       v['awake']=now.millisecondsSinceEpoch+5*60000;
       v['debt']=min(360,n('debt')+90);mood(-15);say('起きちゃったよ…眠いのに。');
     }else if(key=='clean'){

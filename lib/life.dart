@@ -30,9 +30,24 @@ class Life {
   String get stage=>puppy?'子犬':mode=='life'&&days>=132?'シニア':'成犬';
   String get label=>mode=='forever'?'茶々 ・ 成犬（年齢固定）':'茶々　$age ・ $stage';
   int get limit=>math.max(1,360-n('lost'));
+  void disturb(int now){
+    if(mode!='life'||gone||v['reflection']==true)return;
+    final last=n('lastRough');
+    if(now-last>45000||now<last)v['stress']=0;
+    v['lastRough']=now;
+    v['stress']=n('stress')+1;
+    if(n('stress')>=6){
+      v['reflection']=true;
+      v['unresolved']=true;
+    }
+  }
   void mark(String action){
     if(gone)return;
-    if(action=='walk'||action=='food')v[action]=true;
+    if(action=='walk'||action=='food'){
+      v[action]=true;
+      v['stress']=0;
+      v['unresolved']=false;
+    }
   }
 
   void advance(String today,Map<String,Data> journal,Iterable<String> habits,Data previousCare){
@@ -86,6 +101,7 @@ class Life {
   }
   void _farewell(String today){
     v['gone']=true;
+    if(v['unresolved']==true)v['reflection']=true;
     v['farewells']=n('farewells')+1;
     v['memory']="${v['start']} 〜 $today　$age";
   }
@@ -98,6 +114,7 @@ class Life {
       v.addAll({'start':today,'memory':memory,'farewells':count});
     }
     v['last']=today;
+    if(v['mode']!=next){v.remove('unresolved');v.remove('stress');}
     v['mode']=next;
   }
 }

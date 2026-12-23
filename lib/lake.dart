@@ -52,11 +52,11 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
       if(taps>=5){taps=0;play(2);widget.care?.call('wake');}
       return;
     }
-    if(widget.locked){play(2);return;}
+
     taps = time - last < .9 ? taps + 1 : 1;
     last = time;
-    play(taps >= 3 ? 2 : 1);
-    if (taps >= 3) taps = 0;
+    play(widget.locked||taps>=3?2:1);
+    if(taps>=3){taps=0;widget.care?.call('rough');}
   }
 
   @override

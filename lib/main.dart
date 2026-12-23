@@ -1,3 +1,6 @@
+import 'guide.dart';
+import 'weekly.dart';
+import 'benefits.dart';
 import 'ink.dart';
 import 'wellness.dart';
 import 'program.dart';
@@ -151,6 +154,18 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(busy)return;
     mealEnd?.cancel();
     setState((){
+      if(lab&&id=='おまかせと週報の見本'){
+        widget.data['profile']={...profile,'coachMode':coachMode,'autoFood':true,'autoMove':true,
+          'monthly':true,'years':44,'height':165,'goal':55,'initial':67,'activity':'座り仕事が中心',
+          'experience':'時々運動する','restricted':false,'level':'標準','lowImpact':false};
+        for(int i=0;i<35;i++){
+          widget.data[dayOffset(day,i)]={'weight':64.8+((i*3)%5)/10,'sleep':6.5+(i%5)/4,
+            'steps':3500+(i*1037)%5000,'targets':[...autoLabels.keys],'_meal0':true,
+            '_meal1':i%3!=0,'_meal2':i%4!=0,'_move':i%3==1};
+        }
+        tab=1;
+        return;
+      }
       if(lab&&id=='健康記録の見本'){
         for(int i=0;i<180;i++){
           widget.data[dayOffset(day,i)]={'weight':(648+i~/6+(i*5)%7)/10,'steps':3400+(i*1379)%5500,'sleep':6+(i*7)%10/4};
@@ -195,9 +210,91 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   Widget labMenu()=>PopupMenuButton<String>(
     tooltip:'検証項目',icon:const Icon(Icons.science_outlined),
     onSelected:preset,itemBuilder:(_)=>[
-      for(final item in ['献立とジムの見本','健康記録の見本','子犬','成犬','シニア','睡眠','病気','不機嫌','トイレ','ストレス限界直前','生存時の演出','通常のお別れ','お別れ時の演出','さみしい','空腹','おやつ注意','食べすぎ','絵はがき全開放'])
+      for(final item in ['おまかせと週報の見本','献立とジムの見本','健康記録の見本','子犬','成犬','シニア','睡眠','病気','不機嫌','トイレ','ストレス限界直前','生存時の演出','通常のお別れ','お別れ時の演出','さみしい','空腹','おやつ注意','食べすぎ','絵はがき全開放'])
         PopupMenuItem(value:item,child:Text(item))
     ]);
+  Future<void> setupStyle(String? choice)async{
+    if(busy||watching)return;
+    final openingDay=day;
+    final result=await Navigator.of(nav.currentState!.overlay!.context).push<Map<String,dynamic>>(
+      MaterialPageRoute(builder:(_)=>StartGuide(profile,widget.data[day]?['weight'],choice:choice)));
+    if(result==null||!mounted)return;
+    while(mounted&&busy){await Future<void>.delayed(const Duration(milliseconds:60));}
+    if(!mounted)return;
+    final w=result.remove('weight');
+    if(w!=null&&widget.data[openingDay]?['weight']!=w){
+      await save(openingDay,{...?widget.data[openingDay],'weight':w});
+      if(!mounted||widget.data[openingDay]?['weight']!=w)return;
+    }
+    final next=<String,dynamic>{...profile,...result,if(w!=null&&profile['initial']==null)'initial':w};
+    final int? years=next['years'];
+    if(years!=null){
+      next['age']=ages[years<30?1:years<65?2:years<75?3:4];
+      if(profile['years']!=years){next.remove('acceptedGoal');next.remove('reviewDay');}
+    }
+    await save('profile',next);
+    if(!mounted||!identical(profile,next))return;
+    setState(()=>tab=result['coachMode']==coachMode&&program.active?1:0);
+    if(result['coachMode']==coachMode&&program.reason!=null){
+      messenger.currentState?.showSnackBar(SnackBar(content:Text(program.reason!)));
+    }
+  }
+  Future<void> swapMeal(int index)async{
+    if(busy||!subscribed||!program.food)return;
+    final dateKey=day,id='_meal$index',field='swap$index';
+    final options=program.alternatives(index);
+    final selected=await showModalBottomSheet<int>(context:nav.currentState!.overlay!.context,
+      useSafeArea:true,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>SafeArea(
+        child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          const Text('食事の置き換え',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+          const Padding(padding:EdgeInsets.all(12),child:Text('今日のこの食事だけ変更します。食材や量は組み合わせの一例で、同じ栄養価とは限りません。')),
+          for(int i=0;i<=options.length;i++)ListTile(
+            title:Text(i==0?'元の献立に戻す':options[i-1]),
+            trailing:(widget.data[dateKey]?[field]??0)==i?const Icon(Icons.check_circle,color:green):null,
+            onTap:()=>Navigator.pop(ctx,i)),
+        ]))));
+    if(selected==null||!mounted||busy||day!=dateKey||!subscribed)return;
+    final r=<String,dynamic>{...?widget.data[dateKey]};
+    if(r[id]==true){messenger.currentState?.showSnackBar(const SnackBar(content:Text('変更するときは食事のチェックを外してください。')));return;}
+    r[field]=selected;
+    await save(dateKey,r);
+  }
+
+  bool get subscribed=>monthly(profile);
+  String subStatus='unavailable';
+  String? subPrice;
+  Future<void> monthlyAction()async{
+    if(lab||busy)return;
+    final manage=subscribed;
+    if(!manage&&subStatus!='ready')return;
+    if(!manage)setState(()=>subStatus='opening');
+    try{
+      if(await habitStore.invokeMethod<bool>(manage?'manage':'subscribe')==true)return;
+    }catch(_){}
+    if(mounted)setState(()=>subStatus='unavailable');
+  }
+  Widget membership()=>panel([
+    ExpansionTile(title:const Text('茶々プラス ・ 月額プラン'),leading:const Icon(Icons.workspace_premium_outlined,color:green),
+      subtitle:Text(subscribed?lab?'検証用・料金は発生しません':'利用中':subPrice==null?'食事の置き換え・詳しい週報・広告なし':'月額 $subPrice ・ 自動更新'),
+      onExpansionChanged:(v){if(v)checkStore();},children:[
+        const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
+          '外食・コンビニ・お弁当・主菜の変更、先週の実績に合わせた運動調整、詳しい週報と4週間の体重分析。広告を見ずにおやつを受け取れます。習慣12枠と限定の部屋・装飾も含みます。')),
+        if(profile['paidSlots']==true)const Padding(padding:EdgeInsets.all(12),child:Text('購入済みの買い切り特典は、月額プランを解約しても残ります。')),
+        if(lab)SwitchListTile(title:const Text('月額特典を試す'),value:subscribed,onChanged:busy?null:(v)=>save('profile',{...profile,'monthly':v}))
+        else ...[
+          Padding(padding:const EdgeInsets.all(14),child:Text(subscribed?'Google Playで更新日や解約手続きを確認できます。':switch(subStatus){
+            'pending'=>'お支払いの完了を待っています。',
+            'opening'=>'Google Playを開いています。',
+            'ready'=>'月額 $subPrice。解約するまで毎月自動更新。Google Playの定期購入から解約できます。',
+            'cancelled'=>'購入をキャンセルしました。',
+            _=>'この確認版では販売していません。設定の管理者モードで試せます。',
+          })),
+          if(subscribed||subStatus=='ready')FilledButton(onPressed:busy?null:monthlyAction,
+            child:Text(subscribed?'定期購入を管理・解約':'月額 $subPrice で登録')),
+          TextButton(onPressed:checkStore,child:const Text('購入状況を確認・復元')),
+        ],
+      ]),
+  ]);
   bool get lab=>widget.exitLab!=null;
   String storeStatus='unavailable';
   String? storePrice;
@@ -210,26 +307,27 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     }
   }
   Future<void> buySlots() async {
-    if(storeStatus!='ready'||profile['paidSlots']==true)return;
+    if(storeStatus!='ready'||premium)return;
     setState(()=>storeStatus='opening');
     try{
       if(await habitStore.invokeMethod<bool>('buy')==true)return;
     }catch(_){}
     if(mounted)setState(()=>storeStatus='unavailable');
   }
-  Future<void> storeUpdate(String status,String? price)async{
+  final _versions=[0,0];
+  Future<void> storeUpdate(String status,String? price,bool subscription)async{
     if(!mounted)return;
+    final idx=subscription?1:0;
+    final version=++_versions[idx];
     setState((){
-      storeStatus=status;
-      storePrice=price;
+      if(subscription){subStatus=status;subPrice=price;}
+      else{storeStatus=status;storePrice=price;}
     });
-    if(!['ready','owned','unlisted'].contains(status))return;
+    if(!['ready','owned','unlisted','absent','pending'].contains(status))return;
     while(mounted&&busy){await Future<void>.delayed(const Duration(milliseconds:80));}
-    if(!mounted||status!=storeStatus)return;
-    final paid=status=='owned';
-    if((profile['paidSlots']==true)!=paid){
-      await save('profile',{...profile,'paidSlots':paid});
-    }
+    if(!mounted||version!=_versions[idx])return;
+    final paid=status=='owned',key=subscription?'monthly':'paidSlots';
+    if((profile[key]==true)!=paid)await save('profile',{...profile,key:paid});
   }
   Future<void> fitGear()async{
     if(busy||watching)return;
@@ -260,7 +358,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       }
       setState(()=>watching=true);
       bool earned=false;
-      try{earned=lab||await watch();}catch(_){}
+      try{earned=subscribed||lab||await watch();}catch(_){}
       if(!mounted)return;
       setState(()=>watching=false);
       if(!earned){
@@ -277,21 +375,21 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(part==0&&tier==1)setState(()=>pet.v['bed']=true);
     messenger.currentState?.showSnackBar(SnackBar(content:Text('${pieces[part]} ・ ${looks[part][tier]} に変更しました')));
   }
-  bool get premium=>profile['paidSlots']==true;
+  bool get premium=>premiumAccess(profile);
   int get collar {
     final int selected=profile['tag']??0;
     return selected==3&&!premium?0:selected;
   }
   Widget slotOptions(int count,{bool review=false})=>ExpansionTile(
     title:Text(review?'期間を比較する ・ プレミアム':'習慣の登録枠　$count / ${habitLimit(profile)}'),
-    subtitle:Text(review?'体重・睡眠・歩数の平均を前の同じ日数と比較。買い切りで利用できます。':'無料5枠 ・ 広告で6枠 ・ 買い切りで12枠'),
+    subtitle:Text(subscribed?'茶々プラス利用中 ・ 12枠':review?'体重・睡眠・歩数の平均を前の同じ日数と比較。買い切りで利用できます。':'無料5枠 ・ 広告で6枠 ・ 買い切りで12枠'),
     onExpansionChanged:(open){if(open)checkStore();},
     children:[
       if(!premium&&!review)ListTile(title:const Text('テスト広告を見て1枠追加'),
         subtitle:const Text('この端末で1回限り'),
         trailing:profile['adSlot']==true?const Icon(Icons.check_circle,color:green):
           TextButton(onPressed:busy||watching?null:()=>earn('slot'),child:Text(watching?'読込中':'広告を見る'))),
-      ListTile(title:const Text('茶々プレミアム（買い切り）'),
+      if(!subscribed||profile['paidSlots']==true)ListTile(title:const Text('茶々プレミアム（買い切り）'),
         subtitle:Text(profile['paidSlots']==true?'購入済み':switch(storeStatus){
           'pending'=>'お支払いの完了を待っています',
           'opening'=>'Google Playで確認中',
@@ -497,7 +595,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     }
     foreground=state==AppLifecycleState.resumed;
     if(foreground){refreshTips();syncClock(resume:true);}
-    if(foreground && (storeStatus=="pending"||storeStatus=="opening"||profile["paidSlots"]==true))checkStore();
+    if(foreground&&!lab)checkStore();
   }
 
   final nav = GlobalKey<NavigatorState>();
@@ -651,10 +749,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(busy||watching)return;
     setState(()=>watching=true);
     bool ok=false;
-    try{ok=lab||await watch();}catch(_){}
+    try{ok=subscribed||lab||await watch();}catch(_){}
     if(!mounted)return;
     setState(()=>watching=false);
     if(ok){
+      if(subscribed&&key=='bone')pet.v['half']=1;
       if(key=='slot'){
         await save('profile',{...profile,'adSlot':true});
         return;
@@ -759,13 +858,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ])),
         const Padding(padding:EdgeInsets.all(14),child:Text('さみしい時は一緒に過ごそう。怖がっていたら手を止めてね。おやつは4時間に2個まで。茶々のゲーム内の目安だよ。')),
       ]),
-      ExpansionTile(title:const Text('おやつとベッド'),subtitle:Text(watching?'広告を読み込み中…':'テスト広告を見て受け取る'),
+      ExpansionTile(title:const Text('おやつとベッド'),subtitle:Text(subscribed?'茶々プラス ・ 広告なし':watching?'広告を読み込み中…':'テスト広告を見て受け取る'),
         children:[
           for(final e in {'jerky':'ジャーキー','bone':'鹿の骨', 'bed':'ミルクティーのベッド'}.entries)
             ListTile(title:Text(e.value),
-              subtitle:Text(e.key=='bed'&&pet.bed?'入手済み・冒険の「茶々のベッド」で変更':e.key=='bone'?'視聴 ${pet.n("half")} / 2 回で1個':'広告1回で入手'),
+              subtitle:Text(e.key=='bed'&&pet.bed?'入手済み・冒険の「茶々のベッド」で変更':subscribed?'広告なしで受け取れます':e.key=='bone'?'視聴 ${pet.n("half")} / 2 回で1個':'広告1回で入手'),
               trailing:e.key=='bed'&&pet.bed?const Icon(Icons.check_circle,color:green):
-                TextButton(onPressed:busy||watching?null:()=>earn(e.key),child:const Text('広告を見る'))),
+                TextButton(onPressed:busy||watching?null:()=>earn(e.key),child:Text(subscribed?'受け取る':'広告を見る'))),
         ]),
     ]);
   }
@@ -778,9 +877,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     if(!lab)habitStore.setMethodCallHandler((call)async{
-      if(call.method=='status')await storeUpdate(call.arguments['state'],call.arguments['price']);
+      if(call.method=='status')await storeUpdate(call.arguments['state'],call.arguments['price'],call.arguments['monthly']==true);
     });
-    if(profile['paidSlots']==true)checkStore();
+    if(!lab)checkStore();
     refreshPet();
     WidgetsBinding.instance.addPostFrameCallback((_)async{if(mounted&&!busy){await keepPet();await syncSteps(recent:true);}});
     refreshTips();
@@ -1088,7 +1187,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final manualCount=choices(profile).length;
     final plan=program;
     final details=plan.details;
-    final planOptions=panel([PlanOptions(plan,busy?null:(k,v)=>save('profile',{...profile,k:v}))]);
+    final planOptions=panel([PlanOptions(plan,busy?null:(k,v)=>save('profile',{...profile,k:v,
+      if(v==true&&(k=='autoFood'||k=='autoMove'))'coachMode':coachMode}))]);
+    final letter=!life.gone&&!life.afraid&&!life.sick&&profile['mute']!=true;
+    final started=profile['coachMode']!=null||plan.active;
+    final setup=panel([GuideEntry(busy?null:setupStyle,mode:usage(profile))]);
     final done = items.keys.where((h) => row[h] == true).length;
     final trip=Journey(day,profile,row,done,steps.display(day,row['steps'])??0,steps.goal);
     final total = points(data)+steps.bonus;
@@ -1135,7 +1238,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           padding: EdgeInsets.symmetric(horizontal: 16),
           child: Text('朝・昼・晩・いつでもの合計です。時間を決めない習慣は「いつでも」に。鉛筆で変更できます。'),
         ),
-      if(plan.food)Container(
+      if(tab==1&&plan.food)Container(
         width:double.infinity,margin:const EdgeInsets.all(12),padding:const EdgeInsets.all(12),
         decoration:BoxDecoration(color:const Color(0xffedf5ec),borderRadius:BorderRadius.circular(16)),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1144,15 +1247,16 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           Text('間食の例　${plan.snack}'),
           const Text('ご飯は炊いた後、肉・魚や野菜は調理前の可食部の重さです。主菜は食品の重さです。分量は一例。空腹や活動量に合わせて主食や副菜を補いましょう。',style:TextStyle(fontSize:12)),
         ])),
-      if(plan.move)const Padding(padding:EdgeInsets.all(10),child:Text('運動は無理のない範囲で。体調が悪い日は休み、痛みやめまいが出たら中止しましょう。')),
+      if(tab==1&&plan.move)Padding(padding:const EdgeInsets.all(12),child:Text('${plan.basis}\n体調が悪い日は休み、痛みやめまいが出たら中止しましょう。')),
+      if(tab==1&&plan.food)const Padding(padding:EdgeInsets.all(12),child:Text('食べ過ぎたと感じても、次の食事は抜かず、いつもの量とリズムに戻しましょう。')),
       for(final period in periods)
         if(items.keys.any((k)=>periodOf(profile,k)==period))...[
           Align(alignment:Alignment.centerLeft,child:Padding(
             padding:const EdgeInsets.fromLTRB(16,10,16,0),
             child:Text(period,style:const TextStyle(color:green,fontWeight:FontWeight.bold)))),
           for(final e in items.entries.where((e)=>periodOf(profile,e.key)==period))
-        CheckboxListTile(
-          subtitle:details[e.key]==null?null:Text(details[e.key]!),
+        ...[CheckboxListTile(
+          subtitle:tab!=1||details[e.key]==null?null:Text(details[e.key]!),
           secondary: tab == 1 && !pet.locked && !autoLabels.containsKey(e.key)
               ? IconButton(
                   tooltip: '習慣を編集',
@@ -1167,6 +1271,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               ? null
               : (v) => checkHabit(e.key,v),
         ),
+        if(tab==1&&mealPeriods.containsKey(e.key)&&subscribed)
+          Align(alignment:Alignment.centerRight,child:TextButton.icon(icon:const Icon(Icons.swap_horiz),
+            onPressed:busy||row[e.key]==true?null:()=>swapMeal(int.parse(e.key.substring(5))),
+            label:Text('${mealPeriods[e.key]}の食事を置き換える'))),
+        if(tab==1&&e.key=='_move')ExpansionTile(title:const Text('動き方と注意点'),children:[
+          Padding(padding:const EdgeInsets.all(14),child:Text(plan.how))]),
+        ],
         ],
       if(tab==1)slotOptions(manualCount),
       if (!pet.locked && (tab == 1 || items.isEmpty) && manualCount<habitLimit(profile))
@@ -1262,6 +1373,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ],
         dashboard.summary(),
         metrics,
+        if(!started&&!life.gone&&!trip.ready)panel([GuideEntry(busy?null:setupStyle)]),
         DailyRoute(trip,busy?null:()=>collect(trip),visitAlbum,[
           busy?null:()=>showDialog<void>(context:nav.currentContext!,builder:(ctx)=>SimpleDialog(
             title:const Text('今日の記録'),children:[
@@ -1271,6 +1383,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ()=>setState(()=>tab=1),
           busy?null:()=>steps.enabled?syncSteps(recent:true):input(day,'steps','歩数','歩',999999),
         ],premium?profile['favorite']:null),
+        if(!started&&!life.gone&&trip.ready)panel([GuideEntry(busy?null:setupStyle)]),
+        if(now.weekday==7)panel([WeekCard(day,data,steps,subscribed,letter,home:true)]),
+        if(letter)tips(),
+        if(plan.active)panel([ListTile(leading:const Icon(Icons.calendar_month),title:const Text('今日のプラン'),
+          subtitle:Text([if(plan.food)'朝・昼・晩の献立と間食',if(plan.move)plan.rest?'休養日':'運動メニュー'].join(' ・ ')),
+          trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>tab=1))]),
+        if(started)checks,
         stepSummary(),
         if(!life.gone)...[
           if(life.sick)ListTile(
@@ -1283,15 +1402,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ],
         if(!life.gone)carePanel(),
 
-        if(plan.active)panel([ListTile(leading:const Icon(Icons.calendar_month),title:const Text('今日のプラン'),
-          subtitle:Text([if(plan.food)'朝・昼・晩の献立と間食',if(plan.move)plan.rest?'休養日':'運動メニュー'].join(' ・ ')),
-          trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>tab=1))]),
-        if (!life.gone && !life.afraid && !life.sick && profile["mute"] != true) tips(),
-        checks,
+        if(!started)checks,
       ],
-      [planOptions,checks, if(!life.gone)Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,style: style, done: done)],
+      [if(usage(profile)==coachMode||plan.active)planOptions else setup,checks, if(!life.gone)Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,style: style, done: done)],
       [
         chart,
+        panel([WeekCard(day,data,steps,subscribed,letter)]),
+        if(plan.bmi!=null)panel([ListTile(title:const Text('BMI ・ 直近の体重から計算'),trailing:Text(plan.bmi!.toStringAsFixed(1),style:const TextStyle(fontSize:20,color:green,fontWeight:FontWeight.bold)))]),
         if(!premium)panel([slotOptions(manualCount,review:true)]),
         if(premium)panel([
           ExpansionTile(title:const Text('習慣別の達成率 ・ 直近30日'),
@@ -1403,7 +1520,9 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         const Text('どの習慣も1日1個。チェックを外すとスタンプも戻ります。'),
       ],
       [
-        planOptions,
+        setup,
+        if(usage(profile)==coachMode||plan.active)planOptions,
+        membership(),
         panel([ListTile(leading:const Icon(Icons.groups_outlined),title:const Text('ジム連携 ・ 試用版'),
           subtitle:Text(profile['clubBox']!=null?'連携情報を開けません。端末のロック解除後に再起動してください。':'記録の共有、会員一覧、トレーナーのひとこと'),trailing:const Icon(Icons.chevron_right),onTap:busy||profile['clubBox']!=null?null:openClub)]),
         if(!lab)stepSettings(),

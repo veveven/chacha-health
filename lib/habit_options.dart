@@ -1,8 +1,9 @@
+import 'benefits.dart';
 import 'program.dart' show mealPeriods;
 import 'package:flutter/services.dart';
 const habitStore=MethodChannel('chacha/habits');
 const periods=['朝','昼','晩','いつでも'];
-int habitLimit(Map profile)=>profile['paidSlots']==true?12:profile['adSlot']==true?6:5;
+int habitLimit(Map profile)=>premiumAccess(profile)?12:profile['adSlot']==true?6:5;
 String periodOf(Map p,String id)=>mealPeriods[id]??p['periods']?[id]??'いつでも';
 bool sameHabit(Map<String,String> items,Map p,String? id,String name,String period)=>
   items.entries.any((e)=>e.key!=id&&e.value.trim()==name.trim()&&periodOf(p,e.key)==period);

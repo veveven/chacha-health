@@ -1,3 +1,4 @@
+import 'package:chacha_health/ink.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chacha_health/life.dart';
@@ -11,7 +12,8 @@ void main(){
     await t.pumpWidget(MaterialApp(home:ReflectionScene(gone:true,sound:false,close:()=>closed=true)));
     await t.pump();
     await t.pump(const Duration(seconds:17));
-    expect(find.text('どうして'),findsOneWidget);
+    expect(find.byType(InkWord),findsOneWidget);
+    expect(find.bySemanticsLabel('どうして'),findsOneWidget);
     await t.tapAt(const Offset(120,150));
     await t.pump(const Duration(seconds:4));
     expect(find.byType(EchoWall),findsOneWidget);

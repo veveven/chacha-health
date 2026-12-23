@@ -10,7 +10,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
 
-0.9.9 のアプリ ID は com.veveven.chacha_health.preview099 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
+0.10.0 のアプリ ID は com.veveven.chacha_health.preview0100 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
 
 
 ## お世話の試用
@@ -27,7 +27,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 0.8 は Android プロジェクト生成後に python3 platform/setup.py を実行する。Android 14 以上かつ SDK Extension 20 以上でヘルスコネクトの歩数の読み取りを選択可能。端末のタイムゾーンで日別集計し、今日の新たな千歩単位のみ散歩に反映する。バックグラウンド読み取り、書き込み、GPS は使用しない。公開前に Play Console の健康関連申告とプライバシーポリシーを確認する。
 Android版のインストールにはAndroid 8.0以上が必要。旧Androidでは歩数は手入力。
 
-習慣の有料枠は Google Play の消費しない一回限りの商品 chacha_premium。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview099。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。
+習慣の有料枠は Google Play の消費しない一回限りの商品 chacha_premium。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview0100。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。
 
 ## 歩数目標
 昨日までの連続7日が揃ったときに提案。初回は平均＋500歩、以降は確認日から7日後以降に達成日数で再提案する。未計測と0歩を区別し、当日は除く。年齢区分の参考値は厚生労働省「健康づくりのための身体活動・運動ガイド2023」 https://www.mhlw.go.jp/content/001194020.pdf 。増減幅や判定日はアプリ独自の設定。歩幅と速度は仮定値。体重は目標に影響しない。
@@ -55,3 +55,8 @@ Android を生成したら python3 platform/setup.py と python3 platform/night.
 
 ホームで体重・睡眠・歩数を優先。記録で7日、30日、90日のグラフを切り替え、グラフ下の日付から修正できます。自動歩数は読み取り専用です。管理者モードの「健康記録の見本」は検証用の180日分をメモリ内に作成します。購入すると同じ日数の直前の期間との比較が表示されます。
 首輪は元の画像の革の色を変更。ホラーの手と腕を削除。
+
+## 0.10.0
+
+茶々と体重を同じカードに配置。設定の「茶々の鳴き声」で年齢ごとの試聴とミュートができます。撫でたときの声は12秒、遊び・散歩の声は5秒の間隔を設けています。6つの音はAndroidに同梱しています。
+首輪は元の陰影を生かした色変換に変更。お別れ時の赤い文字は専用の手描き文字を使用。

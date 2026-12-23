@@ -1,3 +1,4 @@
+import 'package:chacha_health/ink.dart';
 import 'package:chacha_health/coat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,7 @@ void main(){
       await t.pump(const Duration(milliseconds:100));
       await expectLater(find.byKey(key),matchesGoldenFile('boards/$name.png'));
     }
+    await render('ink',[const ColoredBox(color:Colors.black,child:SizedBox(width:1020,height:380,child:Center(child:InkWord(width:600))))]);
     await render('sheets',[
       for(final name in ['pet','puppy','meal','puppy-meal'])
         SizedBox(width:510,height:510,child:coat('assets/$name.webp',senior:false,band:1))

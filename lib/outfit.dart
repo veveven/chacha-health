@@ -48,22 +48,24 @@ Rig rig(bool pup,int f){
   if(f==14)return pup?r(43,64,59,60,72,39,74,35,84,64):r(30,59,44,58,54,37,60,33,67,64);
   if(f==15)return pup?r(27,72,44,75,63,64,72,48,75,75):r(31,69,48,71,64,54,75,48,77,75);
   if(f==10)return pup?r(36,45,54,53,70,45,72,43,68,69):r(24,47,34,53,50,41,60,40,61,66);
-  return pup?r(35,48,55,56,74,48,73,49,70,78):r(23,49,35,52,50,44,60,39,62,66);
+  return pup?r(36,48,55,56,73,48,73,49,70,78):r(23,49,35,52,50,44,60,39,62,66);
 }
 
 void strap(Canvas c,Path path,int tier,double width){
   final p=Paint()..style=PaintingStyle.stroke..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
-  c.drawPath(path.shift(const Offset(.5,1.2)),p..color=Colors.black38..strokeWidth=width+1);
-  c.drawPath(path,p..color=const Color(0xff352723)..strokeWidth=width+.55);
+  c.drawPath(path.shift(const Offset(.4,1)),p..color=Colors.black45..strokeWidth=width+1
+    ..maskFilter=const MaskFilter.blur(BlurStyle.normal,.75));
+  p.maskFilter=null;
+  c.drawPath(path,p..color=const Color(0xff38251f)..strokeWidth=width+.32);
   final shade=tone[tier];
   final bounds=path.getBounds().inflate(width*.45);
   p.shader=LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-    colors:[Color.lerp(shade,Colors.white,.25)!,shade,Color.lerp(shade,Colors.black,.38)!]).createShader(bounds);
+    colors:[Color.lerp(shade,Colors.black,.5)!,Color.lerp(shade,Colors.white,.21)!,shade,Color.lerp(shade,Colors.black,.42)!,shade]).createShader(bounds);
   c.drawPath(path,p..strokeWidth=width);
   p.shader=null;
   c.drawPath(path.shift(Offset(0,-width*.28)),p..color=Colors.white30..strokeWidth=.55);
   if(tier!=0){
-    p.color=const Color(0xffe8be83);
+    p.color=const Color(0xffe1bc84);
     for(final line in path.computeMetrics()){
       for(double i=1;i<line.length;i+=3.6){
         final a=line.getTangentForOffset(i);
@@ -120,7 +122,26 @@ class _Straps extends CustomPainter{
     }
     final path=Path()..moveTo(a.dx,a.dy)..quadraticBezierTo(
       m.dx*2-(a.dx+b.dx)/2,m.dy*2-(a.dy+b.dy)/2,b.dx,b.dy);
-    strap(c,path,gear.band,gear.band==0?3.1:4.9);
+    final bandWidth=gear.band==0?3.1:4.9;
+    c.saveLayer(path.getBounds().inflate(8),Paint());
+    strap(c,path,gear.band,bandWidth);
+    // The back of the collar passes under the ruff at either end.
+    final strand=Paint()..blendMode=BlendMode.dstOut;
+    for(final end in [a,b]){
+      strand.shader=const RadialGradient(colors:[Colors.black,Colors.transparent])
+        .createShader(Rect.fromCircle(center:end,radius:bandWidth));
+      c.drawCircle(end,bandWidth,strand);
+    }
+    final line=path.computeMetrics().first;
+    for(double i=0;i<line.length;i+=.88){
+      final tangent=line.getTangentForOffset(i)!;
+      final normal=Offset(-tangent.vector.dy,tangent.vector.dx);
+      final outer=tangent.position-normal*(bandWidth*.56);
+      final length=(.3+.7*math.sin(43*i).abs());
+      c.drawLine(outer,outer+normal*length+const Offset(.22,.12),
+        p..color=const Color(0x8adead76)..strokeWidth=.4);
+    }
+    c.restore();
     if(gear.band!=0){
       final tangent=path.computeMetrics().first.getTangentForOffset(4);
       if(tangent!=null){

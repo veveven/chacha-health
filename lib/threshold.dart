@@ -95,8 +95,9 @@ class _Arm extends CustomPainter{
     const shoulder=Offset(248,197);
     final p=Paint()..strokeCap=StrokeCap.round;
     // Occlude the hanging arm in the still as the sleeve comes forward.
-    c.drawPath(Path()..moveTo(239,204)..lineTo(255,200)..lineTo(258,287)
-      ..lineTo(239,284)..close(),p..color=const Color(0xff080909)..maskFilter=const MaskFilter.blur(BlurStyle.normal,1.4));
+    c.drawPath(Path()..moveTo(240,197)..quadraticBezierTo(238,255,241,292)
+      ..lineTo(261,305)..lineTo(261,191)..close(),p..color=const Color(0xff070809)
+      ..maskFilter=const MaskFilter.blur(BlurStyle.normal,1.3));
     p.maskFilter=null;
     final r=3+w*.123;
     final upper=elbow-shoulder;
@@ -107,16 +108,26 @@ class _Arm extends CustomPainter{
     final axis=cuff-elbow;
     final normal=Offset(-axis.dy,axis.dx)/math.max(axis.distance,1);
     final edge=cuff+axis*(r*.61/math.max(axis.distance,1));
-    final path=Path()..moveTo((elbow+normal*r).dx,(elbow+normal*r).dy)
-      ..lineTo((edge+normal*r).dx,(edge+normal*r).dy)
-      ..quadraticBezierTo(edge.dx+axis.dx*.07,edge.dy+axis.dy*.07,
-        (edge-normal*r).dx,(edge-normal*r).dy)
-      ..lineTo((elbow-normal*r).dx,(elbow-normal*r).dy)..close();
-    p.shader=const LinearGradient(colors:[Color(0xff0c0d0c),Color(0xff212221),Color(0xff070909)])
+    final path=Path();
+    for(final sign in [1.0,-1.0]){
+      for(int i=0;i<=32;i++){
+        final fraction=sign>0?i/32:1-i/32;
+        final pos=Offset.lerp(elbow,edge,fraction)!+normal*(sign*r*(1+.069*math.sin(fraction*26+sign)+.042*math.sin(fraction*57)));
+        if(i==0&&sign>0){path.moveTo(pos.dx,pos.dy);}else{path.lineTo(pos.dx,pos.dy);}
+      }
+    }
+    path.close();
+    p.shader=const LinearGradient(begin:Alignment.bottomLeft,end:Alignment.topRight,colors:[Color(0xff080908),Color(0xff1c1c1a),Color(0xff101210),Color(0xff191b18),Color(0xff050605)])
       .createShader(path.getBounds().inflate(2));
     c.drawPath(path,p);
     p.shader=null;
-    c.drawLine(cuff-normal*r,cuff+normal*r,p..color=Colors.black26..strokeWidth=r*.22);
+    for(int i=0;i<7;i++){
+      final center=Offset.lerp(edge,elbow,.12+i*.122)!;
+      final from=center-normal*r*.91;
+      final to=center+normal*r*.94;
+      c.drawPath(Path()..moveTo(from.dx,from.dy)..quadraticBezierTo(center.dx-r*.68,center.dy+r*.38,to.dx,to.dy),
+        p..style=PaintingStyle.stroke..color=Colors.black38..strokeWidth=r*.14);
+    }
   }
   @override
   bool shouldRepaint(_Arm old)=>old.cuff!=cuff;

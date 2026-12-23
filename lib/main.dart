@@ -738,7 +738,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     return panel([
       ListTile(
         leading: const Icon(Icons.pets, color: green),
-        title: const Text('茶々からひとこと'),
+        title: const TipTitle(),
         subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(extras.isNotEmpty&&tipIndex%messages.length==0)
             Padding(padding:const EdgeInsets.only(bottom:6),child:Text(extras.first,style:const TextStyle(color:green))),
@@ -747,7 +747,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             Text(worldTips[seed%worldTips.length]),
         ]),
         trailing: IconButton(
-          tooltip: '次のヒント',
+          tooltip: '次のひとこと',
           icon: const Icon(Icons.arrow_forward_ios, size: 17),
           onPressed: () => setState(() => tipIndex++),
         ),
@@ -1166,16 +1166,17 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             onTap:busy?null:()=>input('profile','years','年齢（18歳以上）','歳',120)),
         ]),
         panel([
+          const ListTile(leading:Icon(Icons.pets,color:green),title:TipTitle()),
           SwitchListTile(
-            title: const Text('アドバイスをミュート'),
-            subtitle: const Text('茶々の動きはそのまま、ヒントだけ非表示にします。'),
+            title: const Text('ミュート',maxLines:1),
+            subtitle: const Text('茶々の動きはそのまま、ひとことを非表示にします。'),
             value: profile['mute'] == true,
             onChanged: busy
                 ? null
                 : (v) async {await save('profile', {...profile, 'mute': v});if(mounted&&!v)refreshTips();},
           ),
           SwitchListTile(
-            title:const Text('ひとことを自動更新'),
+            title:const Text('自動更新',maxLines:1),
             subtitle:const Text('起動・復帰時に1日1回、GitHubから新しい文章を確認します。健康記録や位置情報は送信しません。ミュート中は停止します。'),
             value:profile['tipAuto']!=false,
             onChanged:busy?null:(v)async{
@@ -1189,7 +1190,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               trailing:TextButton(onPressed:widget.feed!.loading?null:()=>refreshTips(force:true),
                 child:Text(widget.feed!.loading?'確認中':'今すぐ確認'))),
           const ExpansionTile(
-            title: Text('ヒントの出典と使い方'),
+            title: Text('出典と使い方'),
             children: [
               Padding(
                 padding: EdgeInsets.all(16),
@@ -1257,3 +1258,25 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   }
 }
 
+
+class TipTitle extends StatelessWidget {
+  const TipTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder:(context,box){
+    const full='茶々からのひとこと';
+    final style=DefaultTextStyle.of(context).style.copyWith(fontWeight:FontWeight.bold);
+    final painter=TextPainter(
+      text:TextSpan(text:full,style:style),
+      textDirection:Directionality.of(context),
+      textScaler:MediaQuery.textScalerOf(context),
+      locale:Localizations.maybeLocaleOf(context),
+    )..layout();
+    final fits=painter.width.ceil()<=box.maxWidth;
+    painter.dispose();
+    return Align(alignment:Alignment.centerLeft,child:FittedBox(
+      fit:BoxFit.scaleDown,
+      child:Text(fits?full:'ひとこと',style:style,maxLines:1,softWrap:false,semanticsLabel:full),
+    ));
+  });
+}

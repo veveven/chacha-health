@@ -4,6 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main(){
+  testWidgets('review only changes the goal with consent',(t)async{
+    final now=DateTime.now();
+    final rows=<String,RowData>{
+      for(int i=1;i<=7;i++)date(DateTime(now.year,now.month,now.day-i)):{'steps':3000},
+      'profile':{'age':'65〜74歳','mute':true},
+    };
+    await t.pumpWidget(Health(rows,(k,v)async{}));
+    await t.pump();
+    final accept=find.text('3500歩にする');
+    await t.ensureVisible(accept);
+    await t.pump();
+    expect(rows['profile']!['acceptedGoal'],isNull);
+    await t.tap(accept);
+    await t.pump();
+    await t.pump();
+    expect(rows['profile']!['acceptedGoal'],3500);
+    expect(accept,findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets('permission, walk, repeated sync and manual fallback',(t)async{
     t.view.physicalSize=const Size(360,800);
     t.view.devicePixelRatio=1;

@@ -259,7 +259,7 @@ class _Lake extends State<Lake> with SingleTickerProviderStateMixin {
                                       ),
                                       child: Transform.scale(
                                         alignment:Alignment.bottomCenter,
-                                        scaleY:widget.sick?1+.025*math.sin(3.6*t):widget.senior?.94+.012*math.sin(1.65*t):1,
+                                        scaleY:widget.sick?1+.025*math.sin(3.6*t):widget.senior ? .94+.012*math.sin(1.65*t):1,
                                         child: Transform.flip(
                                         flipX: mirror,
                                         child: Stack(

@@ -232,6 +232,35 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(mounted)setState((){checked=null;stepNote=null;});
   }
 
+  void explainSteps(){
+    showDialog<void>(context:nav.currentContext!,builder:(ctx)=>AlertDialog(
+      title:const Text('今日の目標の決め方'),
+      content:SingleChildScrollView(child:Text(
+        '今の目標は${steps.goal}歩（${steps.manualGoal?"手動":profile["acceptedGoal"]==null?"仮の目安":"確認済み"}）。\n\n'
+        '厚生労働省「健康づくりのための身体活動・運動ガイド2023」では、成人は約8,000歩、65歳以上は約6,000歩に相当する身体活動が目安です。年齢未設定時は成人の目安を表示します。体調や医師の指示を優先してください。\n\n'
+        'おまかせでは昨日までの7日間がそろうと平均＋500歩を提案します。年齢別の目安までを提案の上限とします。確認から7日後以降、達成6〜7日は＋500歩、4〜5日は維持、3日以下は平均＋500歩まで引き下げを検討します。これはアプリ独自のルールです。未計測日は除きます。未達で茶々の寿命は縮みません。\n\n'
+        '距離は身長の40%を一歩として推定。普通歩行（時速4km、3メッツ）を仮定し、安静時を除く消費量を（3−1）×直近の体重kg×歩行時間で概算します。実際の速度や歩幅で変わります。')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('閉じる'))]));
+  }
+
+  Widget reviewCard(WalkWeek w){
+    final n=w.proposal;
+    final same=n==steps.goal;
+    final quiet=profile['mute']==true||life.gone;
+    final words=w.initial?'まずはこの歩数で一緒に歩いてみない？':
+      n>steps.goal?'よく歩けたね！ あと500歩増やしてみる？':
+      n<steps.goal?'少し目標を下げて、ゆっくり歩こうか？':
+      w.hits<=3?'無理せず、目標を見直してもいいよ。':'今週もこのペースでいこう！';
+    return Padding(padding:const EdgeInsets.only(top:12),child:Column(children:[
+      Text('${w.initial?"最初の提案":"7日中${w.hits}日達成"} ・ ${n}歩',style:const TextStyle(fontWeight:FontWeight.bold)),
+      if(!quiet)Text('茶々「$words」'),
+      Wrap(spacing:8,alignment:WrapAlignment.center,children:[
+        if(!same)TextButton(onPressed:busy||syncing?null:()=>save('profile',w.decide(false)),child:const Text('今のまま')),
+        FilledButton(onPressed:busy||syncing?null:()=>save('profile',w.decide(true)),child:Text(same?'このまま続ける':'$n歩にする')),
+        if(!w.initial&&w.hits<=3)TextButton(onPressed:busy?null:()=>input('profile','stepGoal','手動で設定','歩',999999),child:const Text('自分で決める')),
+      ])
+    ]));
+  }
   Widget stepSettings()=>panel([
     SwitchListTile(
       title:const Text('歩数を自動取得'),
@@ -244,17 +273,30 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       }),
     if(syncing)const LinearProgressIndicator(),
     if(stepNote!=null)Padding(padding:const EdgeInsets.all(12),child:Text(stepNote!)),
-    ListTile(title:const Text('1日の目標歩数'),trailing:Text('${steps.goal} 歩'),
-      onTap:busy?null:()=>input('profile','stepGoal','目標歩数','歩',999999)),
-    const ExpansionTile(title:Text('歩数とお散歩の仕組み'),children:[Padding(padding:EdgeInsets.all(12),child:Text('許可した日から、起動・復帰時に直近7日分、表示中は約1分ごとに今日の合計を更新します。連携した時計などの歩数も含む場合があります。歩数は端末内に保存し、広告には使いません。\n\n今日の自動取得分は1,000歩ごとに散歩1回・絆1個。絆3個で冒険のスタンプ1個分です。手入力と自動取得は合算しません。')),]),
+    SwitchListTile(title:const Text('目標歩数をおまかせ'),
+      subtitle:const Text('週ごとの提案を確認してから変更できます。'),
+      value:!steps.manualGoal,onChanged:busy||syncing?null:(v){
+        final next={...profile}..remove('stepGoal')..remove('acceptedGoal')..remove('reviewDay');
+        if(!v)next['stepGoal']=steps.goal;
+        save('profile',next);
+      }),
+    ListTile(title:Text('1日の目標 ${steps.goal}歩'),subtitle:const Text('タップで手動設定'),
+      trailing:IconButton(onPressed:explainSteps,tooltip:'目標の根拠',icon:const Icon(Icons.info_outline)),
+      onTap:busy?null:()=>input('profile','stepGoal','手動で設定','歩',999999)),
+    const ExpansionTile(title:Text('歩数とお散歩の仕組み'),children:[Padding(padding:EdgeInsets.all(12),child:Text('許可した日から、起動・復帰時に今日と過去7日分、表示中は約1分ごとに今日の合計を更新します。連携した時計などの歩数も含む場合があります。歩数は端末内に保存し、広告には使いません。\n\n今日の自動取得分は1,000歩ごとに散歩1回・絆1個。絆3個で冒険のスタンプ1個分です。手入力と自動取得は合算しません。')),]),
     if(profile['stepData']!=null)TextButton(onPressed:busy||syncing?null:clearSteps,child:const Text('取り込んだ歩数を削除')),
   ]);
 
   Widget stepSummary(){
     final value=steps.display(day,widget.data[day]?['steps']);
     final ratio=(value??0)/steps.goal;
+    final week=WalkWeek(steps,day,widget.data);
+    final km=walkingKm(value,profile['height']);
+    final weights=widget.data.keys.where((d)=>d!='profile'&&d.compareTo(day)<=0&&widget.data[d]?['weight']!=null).toList()..sort();
+    final kcal=activityKcal(km,weights.isEmpty?profile['initial']:widget.data[weights.last]?['weight']);
     return panel([
       ListTile(
+        leading:IconButton(onPressed:explainSteps,tooltip:'歩数の根拠',icon:const Icon(Icons.info_outline)),
         title:Text('目標 ${steps.goal} 歩　${value==null?"—":"${(100*ratio).round()}%"}'),
         subtitle:Text(steps.enabled?
           (stepNote??'ヘルスコネクト ${checked??""}　絆 ${steps.bond} 個'):
@@ -263,6 +305,13 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           onPressed:busy||syncing?null:()=>steps.enabled?syncSteps(recent:true):setState(()=>tab=4),
           icon:Icon(steps.enabled?Icons.refresh:Icons.settings_outlined))),
       LinearProgressIndicator(value:ratio.clamp(0.0,1.0),minHeight:6,color:green),
+      const SizedBox(height:10),
+      Text('推定 ${km?.toStringAsFixed(2)??"—"} km  ・  ${kcal??"—"} kcal（活動分）'),
+      if(value!=null&&kcal==null)const Text('身長と体重を登録すると両方の目安が出ます。'),
+      Text('昨日までの7日間　平均 ${week.average??"—"} 歩（${week.counts.length}日分）'),
+      if(!steps.manualGoal&&week.counts.length<7)const Text('7日分そろうと目標を提案します。'),
+      if(ratio>=1&&!life.gone&&profile['mute']!=true)const Text('茶々「今日もいっぱい歩いたね！」'),
+      if(week.due)reviewCard(week),
     ]);
   }
 
@@ -496,7 +545,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             autofocus: true,
             onChanged: (s) => val = s.trim(),
             keyboardType: TextInputType.numberWithOptions(
-              decimal: field != 'steps' && field != 'stepGoal',
+              decimal: field != 'steps' && field != 'stepGoal' && field != 'years',
             ),
             decoration: InputDecoration(suffixText: unit, errorText: error),
           ),
@@ -514,7 +563,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                 final x = num.tryParse(val);
                 if (x == null ||
                     !x.isFinite ||
-                    (field == 'height' && x < 50) ||
+                    (field == 'years' && (x is! int || x<18)) || (field == 'height' && x < 50) ||
                     x < 0 ||
                     x > limit ||
                     ((field == 'steps'||field == 'stepGoal') && x is! int) ||
@@ -536,6 +585,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       row.remove(field);
     } else {
       row[field] = num.parse(result);
+    }
+    if(field=='years'){
+      final int? y=row['years'];
+      row['age']=ages[y==null?0:y<30?1:y<65?2:y<75?3:4];
+    }
+    if(field=='stepGoal'||field=='years'){
+      row.remove('reviewDay');
+      row.remove('acceptedGoal');
     }
     await save(key, row);
   }
@@ -1068,12 +1125,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           'プロフィール（任意）',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
-        const Text('身長と体重でBMIを、性別と年齢区分で食物繊維の目安を表示します。空欄のままでも使えます。'),
+        const Text('身長と体重でBMIを、年齢で歩数の目安を、性別と年齢区分で食物繊維の目安を表示します。空欄のままでも使えます。'),
         panel([
           metric('profile', 'height', '身長', 'cm', 270),
           metric('profile', 'initial', '開始時の体重', 'kg', 999),
           select('性別', 'sex', ['未設定', '男性', '女性']),
-          select('年齢区分', 'age', ages),
+          ListTile(title:const Text('年齢（18歳以上・任意）'),
+            trailing:Text(profile['years']==null?profile['age']??'未設定':"${profile['years']}歳"),
+            onTap:busy?null:()=>input('profile','years','年齢（18歳以上）','歳',120)),
         ]),
         panel([
           SwitchListTile(

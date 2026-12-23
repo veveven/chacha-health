@@ -69,9 +69,9 @@ class MainActivity : FlutterFragmentActivity() {
                         val today = now.atZone(zone).toLocalDate()
                         val totals = mutableMapOf<String,Long>()
                         val dates = call.argument<List<String>>("dates").orEmpty()
-                        for (key in dates.distinct().take(7)) {
+                        for (key in dates.distinct().take(8)) {
                             val day = LocalDate.parse(key)
-                            if (day > today || day < today.minusDays(6)) continue
+                            if (day > today || day < today.minusDays(7)) continue
                             val start = day.atStartOfDay(zone).toInstant()
                             val end = if (day == today) now else day.plusDays(1).atStartOfDay(zone).toInstant()
                             if (end <= start) continue

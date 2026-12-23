@@ -51,7 +51,7 @@ class _ReflectionScene extends State<ReflectionScene> with SingleTickerProviderS
         final face=reduce?0.0:fade(11.9,1.6)*(1-fade(14.6,.55));
         final message=t<2?'':t<5?'……まだ、そこにいるの？':t<7.4?'……開けないで。':
           t<9.5?'やめてって、言ったのに。':t<10.6?'':t<12.8?'縺薙ｏ縺…　こ わ い':t<15?'みつけた。':
-          widget.gone?'':'もう、その手を近づけないで。';
+          widget.gone?'':'もう、近づかないで。';
         return Stack(fit:StackFit.expand,children:[
           ThresholdScene(t,reduce),
           Opacity(opacity:face,child:Image.asset('assets/visitor.webp',fit:BoxFit.cover)),

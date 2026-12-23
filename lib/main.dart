@@ -777,6 +777,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     num limit,
   ) async {
     String val = widget.data[key]?[field]?.toString() ?? '';
+    if(field=='sleep'&&val.isNotEmpty){
+      final minutes=(num.parse(val)*60).round();
+      val='${minutes~/60}:${(minutes%60).toString().padLeft(2,'0')}';
+    }
     final prev=field=='weight'?previousDate(widget.data,key):null;
     final num? seed=widget.data[prev]?['weight']??profile['initial'];
     int revision=0;
@@ -1185,6 +1189,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     );
     final pages = <List<Widget>>[
       [
+        if(life.gone)modesPanel(),
         dashboard,
         metrics,
         const SizedBox(height: 12),
@@ -1198,7 +1203,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           busy?null:()=>steps.enabled?syncSteps(recent:true):input(day,'steps','歩数','歩',999999),
         ],premium?profile['favorite']:null),
         stepSummary(),
-        if(life.gone)modesPanel() else ...[
+        if(!life.gone)...[
           Text(life.label,style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
           const SizedBox(height:6),
           lake,
@@ -1263,7 +1268,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ]),
       ],
       [
-        if(life.gone)modesPanel() else ...[
+        if(!life.gone)...[
         Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,style: style, done: done),
         const SizedBox(height: 12),
         const Text('茶々をタップしてお手。連続で触ると…？\n長押しでお昼寝、横に払うとボール遊び。'),

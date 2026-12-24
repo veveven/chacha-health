@@ -93,16 +93,18 @@ class DailyProgram{
   // Portion examples, independent of deadlines and the size of the weight gap.
   // Civil date, independent of timezone, week picker and app launch.
   int get menuDay=>DateTime.parse('${day}T00:00:00Z').difference(DateTime.utc(2026,12,21)).inDays;
+  late final rules=MenuRules(p['menuPrefs']??{},plus);
   Dish dish(int slot){
     final choice=plus ? (data[day]?['swap$slot']) : null;
-    return menuFor(menuDay,slot,portion,choice is int?choice:0);
+    final int turn=p['draws']?['$day/$slot']??0;
+    return rules.choose(menuDay,slot,portion,choice is int?choice:0,turn:turn);
   }
   Map<String,String> get details=>{
     if(food)for(int i=0;i<3;i++)'_meal$i':dish(i).summary,
     if(move)'_move':exercise,
   };
   int get portion=>(p['moreRice']==true?200:160)+(maintain?20:0);
-  List<String> alternatives(int meal)=>[for(int i=1;i<=4;i++)menuFor(menuDay,meal,portion,i).summary];
+  List<String> alternatives(int meal)=>[for(int i=1;i<=4;i++)rules.choose(menuDay,meal,portion,i).summary];
   String get snack=>dish(3).summary;
 
 }

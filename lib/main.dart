@@ -1,3 +1,5 @@
+import 'kitchen.dart';
+import 'motion.dart';
 import 'guide.dart';
 import 'weekly.dart';
 import 'benefits.dart';
@@ -654,6 +656,15 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(!life.gone&&life.unlocked)ListTile(title:const Text('前の茶々との思い出'),subtitle:Text(life.v['memory']??'')),
   ]);
   late Care pet;
+  void openKitchen([int? slot]){
+    nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>Kitchen(program,(values)async{
+      if(!mounted||busy)return false;
+      final next=<String,dynamic>{...profile,...values};
+      await save('profile',next);
+      return mounted&&identical(profile,next);
+    },slot:slot)));
+  }
+  void openMotion()=>nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>ExercisePlayer(program)));
   DailyProgram get program=>DailyProgram(profile,widget.data,day);
   Map<String,String> get dailyItems{
     final result={...choices(profile),...program.tasks};
@@ -1271,6 +1282,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
               ? null
               : (v) => checkHabit(e.key,v),
         ),
+        if(tab==1&&mealPeriods.containsKey(e.key)&&plan.food)
+          TextButton.icon(onPressed:()=>openKitchen(int.parse(e.key.substring(5))),icon:const Icon(Icons.menu_book),label:Text('${mealPeriods[e.key]}の材料と手順')),
         if(tab==1&&mealPeriods.containsKey(e.key)&&subscribed)
           Align(alignment:Alignment.centerRight,child:TextButton.icon(icon:const Icon(Icons.swap_horiz),
             onPressed:busy||row[e.key]==true?null:()=>swapMeal(int.parse(e.key.substring(5))),
@@ -1404,7 +1417,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
 
         if(!started)checks,
       ],
-      [if(usage(profile)==coachMode||plan.active)planOptions else setup,checks, if(!life.gone)Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,style: style, done: done)],
+      [if(usage(profile)==coachMode||plan.active)planOptions else setup,
+        if(plan.active)Wrap(alignment:WrapAlignment.center,children:[
+          if(plan.food)FilledButton.tonalIcon(icon:const Icon(Icons.shopping_basket_outlined),onPressed:()=>openKitchen(),label:const Text('週間献立・買い物')),
+          if(plan.move)FilledButton.tonalIcon(icon:const Icon(Icons.play_circle_outline),onPressed:openMotion,label:const Text('運動のお手本')),
+        ]),checks, if(!life.gone)Lake(lonely:pet.lonely,senior:life.senior,sick:life.sick,afraid:life.afraid,premium:premium,outfit:Outfit.read(profile),puppy:life.puppy,place:place,meal:meal,sleeping:pet.asleep(DateTime.now()),locked:pet.locked,care:act,style: style, done: done)],
       [
         chart,
         panel([WeekCard(day,data,steps,subscribed,letter)]),

@@ -1,3 +1,4 @@
+import 'recipes.dart';
 import 'package:flutter/material.dart';
 import 'wellness.dart' show previousDate,dayOffset;
 import 'benefits.dart';
@@ -90,44 +91,18 @@ class DailyProgram{
     }
   }
   // Portion examples, independent of deadlines and the size of the weight gap.
-  Map<String,String> get details{
-    final result=<String,String>{};
-    if(food){
-      final rice=portion;
-      final i=weekday;
-      final breakfast=['納豆 45g','ゆで卵 50g','豆腐 100g','しらす 25g','卵焼き 60g','納豆 45g','豆腐 100g'][i];
-      final lunch=['鶏もも肉のソテー 90g','豚しゃぶ 90g','鶏むね肉の照り焼き 90g','豚肉の生姜焼き 90g','鶏もも肉の蒸し焼き 90g','牛赤身の炒め物 90g','鶏むね肉のソテー 90g'][i];
-      final dinner=['鮭の塩焼き 80g','さばの味噌煮 80g','たらのホイル焼き 90g','ぶりの照り焼き 80g','あじのグリル 80g','鮭の蒸し焼き 80g','さばの塩焼き 80g'][i];
-      const vegetables=['キャベツとにんじん','ブロッコリーとトマト','小松菜と玉ねぎ','白菜とねぎ','ほうれん草とにんじん','かぼちゃといんげん','なすとピーマン'];
-      result['_meal0']='ご飯 $rice g ・ $breakfast\n${vegetables[i]}の温野菜 100g、牛乳 200g';
-      result['_meal1']='ご飯 ${rice+20} g ・ $lunch\n${vegetables[(i+2)%7]}のソテー 140g';
-      result['_meal2']='ご飯 $rice g ・ $dinner\n${vegetables[(i+4)%7]}の蒸し野菜 140g';
-      if(plus){
-        for(int j=0;j<3;j++){
-          final id='_meal$j';
-          final choice=data[day]?['swap$j'];
-          if(choice is int&&choice>=1&&choice<=4)result[id]=alternatives(j)[choice-1];
-        }
-      }
-    }
-    if(move)result['_move']=exercise;
-    return result;
+  Dish dish(int slot){
+    final choice=plus ? (data[day]?['swap$slot']) : null;
+    return menuFor(weekday,slot,portion,choice is int?choice:0);
   }
+  Map<String,String> get details=>{
+    if(food)for(int i=0;i<3;i++)'_meal$i':dish(i).summary,
+    if(move)'_move':exercise,
+  };
   int get portion=>(p['moreRice']==true?200:160)+(maintain?20:0);
-  List<String> alternatives(int meal){
-    final rice=portion+(meal==1?20:0);
-    final veg=meal==0?100:140;
-    final side=meal==0?'、牛乳 200g':'';
-    final main=['ゆで卵 50g','蒸し鶏 90g','焼き魚 80g'][meal];
-    final alt=['豆腐 100g','焼き鮭 80g','鶏むね肉 90g'][meal];
-    return [
-      '主菜の変更　ご飯 $rice g、$alt、温野菜 ${veg}g$side',
-      'コンビニ　おにぎり（ご飯 $rice g目安）、$main、野菜サラダ ${veg}g$side',
-      '外食　${["卵の朝定食","鶏のグリル定食","焼き魚定食"][meal]}。ご飯 $rice g、主菜 ${[50,90,80][meal]}g、野菜の小鉢を計${veg}g目安$side',
-      'お弁当・家族と同じ料理　ご飯 $rice g、$main、野菜のおかず ${veg}g$side',
-    ];
-  }
-  String get snack=>['バナナ 100g','りんご 150g','みかん 150g','キウイ 100g','バナナ 100g','りんご 150g','オレンジ 150g'][weekday]+' と無糖ヨーグルト 100g';
+  List<String> alternatives(int meal)=>[for(int i=1;i<=4;i++)menuFor(weekday,meal,portion,i).summary];
+  String get snack=>dish(3).summary;
+
 }
 
 class PlanOptions extends StatelessWidget{

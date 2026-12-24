@@ -1,3 +1,4 @@
+import 'package:chacha_health/motion.dart';
 import 'package:chacha_health/ink.dart';
 import 'package:chacha_health/coat.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,8 @@ void main(){
       await expectLater(find.byKey(key),matchesGoldenFile('boards/$name.png'));
     }
     await render('ink',[const ColoredBox(color:Colors.black,child:SizedBox(width:1020,height:380,child:Center(child:InkWord(width:600))))]);
+    for(int k=0;k<6;k++)await render('move$k',[for(int j=0;j<18;j++)SizedBox(width:340,height:200,child:CustomPaint(painter:ExercisePose(k<3?2:3,((k%3)*18+j)/54)))]);
+    for(int k=0;k<2;k++)await render('poses$k',[for(int i=5*k;i<5*k+5;i++)for(final t in [0.0,.25,.5])SizedBox(width:340,height:200,child:CustomPaint(painter:ExercisePose(i,t)))]);
     await render('sheets',[
       for(final name in ['pet','puppy','meal','puppy-meal'])
         SizedBox(width:510,height:510,child:coat('assets/$name.webp',senior:false))

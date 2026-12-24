@@ -146,17 +146,18 @@ Dish menuFor(int day,int slot,int base,int swap,{int? mainIndex,int? sideIndex,b
   void add(String k,num n)=>items[k]=(items[k]??0)+n;
   add(a,v*6~/10);add(b,v*4~/10);
   condiments.forEach(add);
-  final seasoning=condiments.entries.map((e)=>'${e.key} ${quantity(e.key,e.value)}').join('・');
+  final sideItems=<String,num>{a:v*6~/10,b:v*4~/10,...condiments};
+  final seasoning=sideItems.entries.map((e)=>'${e.key} ${quantity(e.key,e.value)}').join('・');
   final label=switch(swap){1=>'主菜の変更　',4=>'お弁当・家族と同じ料理　',_=>''};
   final side='${a}と${b}の$kind';
-  final riceIncluded=RegExp('丼|ご飯|おにぎり|茶漬け|炒飯|ドリア|カレー$|リゾット').hasMatch(m.name);
+  final riceIncluded=RegExp(r'丼|ご飯|おにぎり|茶漬け|炒飯|ドリア|カレー$|リゾット').hasMatch(m.name);
   final accompaniments=[if(noodle==null&&!riceIncluded)'ご飯',side,if(milkOn)'牛乳'].join(' ・ ');
   final staple=noodle==null?'ご飯 $rice g':'$noodle ${items[noodle]}g';
   return Dish('$label${m.name}',items,[
     if(noodle==null)'ご飯を炊いておく。野菜を洗い、鍋に湯を沸かす。'
     else if(noodle=='蒸し中華麺')'野菜を洗い、鍋に湯を沸かす。麺は主菜の手順で加熱する。'
     else '野菜を洗う。別鍋で麺を袋の表示時間どおりゆでて湯を切る。',
-    '${side}　$prep 湯を切る。${finish.isEmpty?"":"副菜用（1人分）$seasoning。$finish"}',
+    '${side}（1人分）　$seasoning。$prep 湯を切る。$finish',
     m.method,
     if(slot!=0)'肉・魚は中心75℃で1分以上を目安に十分に加熱する。時間は厚さや火力に合わせて延長する。',
     if(swap==4)'お弁当は十分に冷ましてから詰め、保冷する。',

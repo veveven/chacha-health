@@ -112,7 +112,7 @@ class ExercisePose extends CustomPainter{
     Offset hip,shoulder,ankle;
     if(floor){
       final pivot=index==1?const Offset(116,170):const Offset(47,161);
-      final angle=(index==1?.59:.39)-u*(index==1?.33:.25);
+      final angle=(index==1?0.59:.39)-u*(index==1?0.33:.25);
       final axis=Offset(cos(angle),-sin(angle));
       shoulder=pivot+axis*(index==1?119:185);
       hip=shoulder-axis*67;
@@ -125,7 +125,7 @@ class ExercisePose extends CustomPainter{
     }else{
       ankle=const Offset(172,170);
       hip=sit?const Offset(128,113):index==9?const Offset(172,87):Offset(169-41*u,87+26*u);
-      final lean=sit||index==9?.04:.07+.40*u;
+      final lean=sit||index==9?0.04:.07+.40*u;
       shoulder=hip+Offset(sin(lean),-cos(lean))*49;
     }
     void leg(bool back){

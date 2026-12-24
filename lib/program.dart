@@ -92,7 +92,7 @@ class DailyProgram{
   }
   // Portion examples, independent of deadlines and the size of the weight gap.
   Dish dish(int slot){
-    final choice=plus?data[day]?['swap$slot']:null;
+    final choice=plus ? (data[day]?['swap$slot']) : null;
     return menuFor(weekday,slot,portion,choice is int?choice:0);
   }
   Map<String,String> get details=>{

@@ -10,7 +10,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 
 ローカルでは Flutter 3.35.7 で flutter pub get、flutter analyze、flutter test の順に実行する。Android ビルド時はワークフローの Prepare Android project も先に実行する。
 
-0.13.0 のアプリ ID は com.veveven.chacha_health.preview0130 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
+0.14.0 のアプリ ID は com.veveven.chacha_health.preview0140 です。旧版とは別にインストールされ、記録は引き継がれません。旧版を削除する必要はありません。
 
 
 ## お世話の試用
@@ -27,7 +27,7 @@ GitHub Actions の Android preview は Flutter 3.35.7 から Android 部分を�
 0.8 は Android プロジェクト生成後に python3 platform/setup.py を実行する。Android 14 以上かつ SDK Extension 20 以上でヘルスコネクトの歩数の読み取りを選択可能。端末のタイムゾーンで日別集計し、今日の新たな千歩単位のみ散歩に反映する。バックグラウンド読み取り、書き込み、GPS は使用しない。公開前に Play Console の健康関連申告とプライバシーポリシーを確認する。
 Android版のインストールにはAndroid 8.0以上が必要。旧Androidでは歩数は手入力。
 
-習慣の有料枠は Google Play の消費しない一回限りの商品 chacha_premium。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview0130。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。
+習慣の有料枠は Google Play の消費しない一回限りの商品 chacha_premium。価格と販売地域は Play Console 側で登録する。試用版のパッケージは com.veveven.chacha_health.preview0140。未登録時は購入不可。ライセンステスターで購入・保留・復元・キャンセル・返金を確認する。試作版での確認は Play Billing の端末側購入照会のみ。本番前には固定署名とサーバー側の購入検証を整える。
 
 ## 歩数目標
 昨日までの連続7日が揃ったときに提案。初回は平均＋500歩、以降は確認日から7日後以降に達成日数で再提案する。未計測と0歩を区別し、当日は除く。年齢区分の参考値は厚生労働省「健康づくりのための身体活動・運動ガイド2023」 https://www.mhlw.go.jp/content/001194020.pdf 。増減幅や判定日はアプリ独自の設定。歩幅と速度は仮定値。体重は目標に影響しない。
@@ -74,9 +74,10 @@ Android を生成したら python3 platform/setup.py と python3 platform/night.
 月額プランは chacha_monthly。Play Console で月額480円案の自動更新型基本プランを1つ設定する想定。表示価格はGoogle Play側を使用。既存の chacha_premium は別に照会して復元。実際の販売・公開は行わない。公開前にライセンステスト、購入検証、解約・失効・保留の端末検証と本番署名が必要。広告はテスト用。管理者モードの「おまかせと週報の見本」で有料機能を試せる。
 
 ## 週間献立とお手本
-習慣の自動作成をオンにすると、週間献立・買い物と運動のお手本が開けます。分量は成人の例です。週は開始日から7日間で、献立は曜日ごとの繰り返しです。購入チェックは開始日、品名、合計量ごとに保存します。人数は1〜12人。運動は端末で描画する無音の動画です。
+習慣の自動作成をオンにすると、週間献立・買い物と運動のお手本が開けます。分量は成人の例です。週は開始日から7日間で、献立は日付別で、朝15日、昼16日、晩17日、野菜11日、間食12日の周期を組み合わせます。購入チェックは開始日、品名、合計量ごとに保存します。人数は1〜12人。運動は端末で描画する無音の動画です。
 
 - 米の換算 https://www.maff.go.jp/j/heya/kodomo_sodan/0103/01.html
 - 加熱の目安 https://www.mhlw.go.jp/topics/bukyoku/iyaku/syoku-anzen/kodomo/dl/point.pdf
 - https://www.nhs.uk/live-well/exercise/strength-exercises/
 - https://www.mayoclinic.org/healthy-lifestyle/fitness/multimedia/modified-pushup/vid-20084674
+調味料は液体をml、塩・みそ・砂糖・バター・生姜をgで内部集計し、表示時に計量スプーンに換算します。分量参考 https://www.ichibiki.co.jp/recipe/cooking-basics/

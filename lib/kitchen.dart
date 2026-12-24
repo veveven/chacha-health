@@ -74,6 +74,7 @@ class _KitchenState extends State<Kitchen>{
             counter((fn){if(c.mounted)update(fn);}),
             for(final e in dish.items.entries)Padding(padding:const EdgeInsets.symmetric(vertical:5),
               child:Row(children:[Expanded(child:Text(e.key=='ご飯'?'ご飯（炊飯後）':e.key)),Text(quantity(e.key,e.value*people))])),
+            if(dish.items.keys.any(spices.contains))const Text('計量スプーンのすり切りで計ります。粉末・みそなどの換算は目安です。'),
             const Divider(),
             const Text('手順',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
           ],
@@ -81,6 +82,18 @@ class _KitchenState extends State<Kitchen>{
           if(slot<3&&dish.items.containsKey('ご飯'))const Text('時間は1人分の目安。人数が多いときは鍋に詰め込まず、数回に分けて調理してください。生肉・魚用と野菜用で包丁とまな板を分けましょう。'),
           Center(child:TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('閉じる'))),
         ]))));
+  }
+  Widget mealRow(DailyProgram day,int slot){
+    final dish=day.dish(slot);
+    return ListTile(
+      contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:3),
+      minLeadingWidth:28,horizontalTitleGap:8,
+      leading:Text(slots[slot],style:const TextStyle(color:Color(0xff17654f),fontWeight:FontWeight.bold)),
+      title:Text(dish.title,style:const TextStyle(fontWeight:FontWeight.w600)),
+      subtitle:dish.accompaniments.isEmpty?null:Text(dish.accompaniments,style:const TextStyle(height:1.45)),
+      trailing:const Icon(Icons.chevron_right,size:18),
+      onTap:()=>recipe(day,slot),
+    );
   }
   @override
   Widget build(BuildContext context){
@@ -109,7 +122,7 @@ class _KitchenState extends State<Kitchen>{
           for(final d in week)Card(child:Column(children:[
             ListTile(title:Text('${date(d.day)}${d.day==today?"　今日":""}',style:const TextStyle(fontWeight:FontWeight.bold))),
             if(!d.food)Text(d.reason??'休止中') else for(int i=0;i<4;i++)
-              ListTile(leading:Text(slots[i]),title:Text(d.dish(i).title),trailing:const Icon(Icons.chevron_right),onTap:()=>recipe(d,i)),
+              mealRow(d,i),
           ])),
         ]else ...[
           ListTile(title:Text('残り ${pending.length} / ${keys.length} 品'),trailing:TextButton.icon(icon:const Icon(Icons.copy),
@@ -121,7 +134,7 @@ class _KitchenState extends State<Kitchen>{
           for(int i=0;i<groups.length;i++)if(keys.any((k)=>groupOf(k)==i))...[
             Padding(padding:const EdgeInsets.only(top:18,left:12),child:Text(groups[i],style:Theme.of(context).textTheme.titleMedium)),
             for(final k in keys.where((k)=>groupOf(k)==i))CheckboxListTile(
-              controlAffinity:ListTileControlAffinity.leading,title:Text(k),secondary:Text(quantity(k,cart[k]!)),
+              controlAffinity:ListTileControlAffinity.leading,title:Text(k),subtitle:Text(quantity(k,cart[k]!)),
               value:marks.contains(item(k)),onChanged:saving?null:(v)=>change(marks:[for(final m in marks)if(!m.startsWith('${k}　'))m,if(v==true)item(k)])),
           ],
         ],

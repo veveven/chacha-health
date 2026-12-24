@@ -1,17 +1,18 @@
+part 'pantry.dart';
 const slots=['朝','昼','晩','間食'];
 const groups=['米・主食','肉・魚・卵・大豆','野菜・果物','乳製品','購入するおかず','調味料・油'];
-const spices=['レモン汁','カレー粉','青のり','すりごま','塩','しょうゆ','みりん','油','みそ','酢','バター','おろし生姜','砂糖','酒','ごま油'];
+const spices=['片栗粉','レモン汁','カレー粉','青のり','すりごま','塩','しょうゆ','みりん','油','みそ','酢','バター','おろし生姜','砂糖','酒','ごま油'];
 int groupOf(String key){
-  if(key=='米'||key=='おにぎり')return 0;
+  if(noodles.contains(key)||key=='米'||key=='おにぎり')return 0;
   if(key.startsWith('市販'))return 4;
   if(spices.contains(key))return 5;
-  if(['牛乳','無糖ヨーグルト'].contains(key))return 3;
-  if(['卵','絹豆腐','釜揚げしらす'].contains(key)||mains.any((m)=>m.items.keys.first==key))return 1;
+  if(key.contains('チーズ')||['牛乳','無糖ヨーグルト'].contains(key))return 3;
+  if(['卵','絹豆腐','釜揚げしらす'].contains(key)||proteins.any((m)=>m.$2.keys.first==key)||key.contains("豆腐")||mains.any((m)=>m.items.keys.first==key))return 1;
   return 2;
 }
 // Grams per teaspoon for dry ingredients and pastes. Liquids use ml.
 const spoonWeight=<String,num>{
-  '塩':6,'みそ':6,'砂糖':3,'バター':4,'おろし生姜':5,'カレー粉':2,'青のり':1,'すりごま':3,
+  '片栗粉':3,'塩':6,'みそ':6,'砂糖':3,'バター':4,'おろし生姜':5,'カレー粉':2,'青のり':1,'すりごま':3,
 };
 String quantity(String key,num value){
   if(spices.contains(key)){
@@ -107,22 +108,22 @@ const veg=[
  ('大根','にんじん','両方とも厚さ3mmのいちょう切りにし、5分ほどやわらかくなるまでゆでる。'),
  ('カリフラワー','パプリカ','小房に分けたカリフラワーを3分ゆで、細切りのパプリカを加えてさらに1分。'),
  ('チンゲン菜','しめじ','チンゲン菜を3cmに切る。石づきを除いてほぐしたしめじと茎を4分ゆで、葉を加えてさらに1分。'),
+ ('ズッキーニ','パプリカ','ズッキーニは5mmの輪切りにし、パプリカは細切りにして一緒に約3分ゆでる。'),
 ];
+// Spread older fish and meat dishes across the cycle.
+List<MainDish> mixed(List<MainDish> list,int step)=>List.generate(list.length,(i)=>list[(i*step)%list.length]);
 final rotation=[
-  [...mains.take(7),...mains.sublist(22,30)],
-  [...mains.sublist(7,14),...mains.sublist(30,39)],
-  [...mains.sublist(14,21),...mains.sublist(39)],
+  [...mains.take(7),...mains.sublist(22,30),...combinations(mornings,toppings,breakfast:true)],
+  mixed([...mains.sublist(7,14),...mains.sublist(30,39),...specialLunch,...combinations(proteins.take(8).toList(),lunchStyles)],23),
+  mixed([...mains.sublist(14,21),...mains.sublist(39),...specialDinner,...combinations(proteins,eveningStyles)],31),
 ];
-Dish menuFor(int day,int slot,int base,int swap){
-  if(slot==3){
-    final fruit=['バナナ','りんご','みかん','キウイ','いちご','梨','オレンジ','ブルーベリー','パイナップル','桃','マンゴー','ぶどう'][day%12];
-    final g=[100,150,150,100,100,150,150,80,100,120,100,100][day%12];
-    return Dish('${fruit}のヨーグルト', {fruit:g,'無糖ヨーグルト':100},['果物を洗い、必要に応じて皮・種・芯を除いて量る。','一口大に切り、器に盛ったヨーグルトにのせる。'],'$fruit ${g}g と無糖ヨーグルト 100g');
-  }
+Dish menuFor(int day,int slot,int base,int swap,{int? mainIndex,int? sideIndex,bool omitMilk=false}){
+  if(slot==3)return snackFor(day%30);
+  final milkOn=slot==0&&!omitMilk;
   final rice=base+(slot==1?20:0),v=slot==0?100:140;
-  final milk=slot==0?'、牛乳 200ml':'';
-  final beverage=slot==0?' ・ 牛乳':'';
-  final drink=<String,num>{if(slot==0)'牛乳':200};
+  final milk=milkOn?'、牛乳 200ml':'';
+  final beverage=milkOn?' ・ 牛乳':'';
+  final drink=<String,num>{if(milkOn)'牛乳':200};
   if(swap==3){
     final title=['卵の朝定食','鶏のグリル定食','焼き魚定食'][slot];
     return Dish('外食 ・ $title',{},['外食のため買い物リストには含みません。'],'外食　${title}。ご飯 $rice g、主菜 ${[50,90,80][slot]}g、野菜 ${v}g$milk','ご飯 ・ 野菜の小鉢$beverage');
@@ -135,25 +136,32 @@ Dish menuFor(int day,int slot,int base,int swap){
   final m=switch(swap){
     1=>mains[[2,14,13][slot]],
     4=>mains[[1,21,14][slot]],
-    _=>options[day%options.length],
+    _=>options[mainIndex??day%options.length],
   };
-  final (a,b,prep)=veg[(day+slot*2)%veg.length];
-  final items=<String,num>{'ご飯':rice,...m.items,...drink};
+  final index=sideIndex??((day+slot*2)%12+12*((slot+(day/12).floor())%5));
+  final (a,b,prep)=veg[index%12];
+  final (kind,condiments,finish)=finishes[index~/12];
+  final noodle=m.items.keys.where(noodles.contains).firstOrNull;
+  final items=<String,num>{if(noodle==null)'ご飯':rice,...m.items,...drink};
   void add(String k,num n)=>items[k]=(items[k]??0)+n;
   add(a,v*6~/10);add(b,v*4~/10);
-  if(slot==1)add('ごま油',2.5);
+  condiments.forEach(add);
+  final seasoning=condiments.entries.map((e)=>'${e.key} ${quantity(e.key,e.value)}').join('・');
   final label=switch(swap){1=>'主菜の変更　',4=>'お弁当・家族と同じ料理　',_=>''};
-  final side='${a}と${b}の${slot==1?"ごま油和え":"温野菜"}';
-  final riceIncluded=m.name.endsWith('丼')||m.name.endsWith('ご飯');
-  final accompaniments=[if(!riceIncluded)'ご飯',side,if(slot==0)'牛乳'].join(' ・ ');
+  final side='${a}と${b}の$kind';
+  final riceIncluded=RegExp('丼|ご飯|おにぎり|茶漬け|炒飯|ドリア|カレー$|リゾット').hasMatch(m.name);
+  final accompaniments=[if(noodle==null&&!riceIncluded)'ご飯',side,if(milkOn)'牛乳'].join(' ・ ');
+  final staple=noodle==null?'ご飯 $rice g':'$noodle ${items[noodle]}g';
   return Dish('$label${m.name}',items,[
-    'ご飯を炊いておく。野菜を洗い、鍋に湯を沸かす。',
-    '${side}　$prep 湯を切る。${slot==1?"ごま油で和える。":""}',
+    if(noodle==null)'ご飯を炊いておく。野菜を洗い、鍋に湯を沸かす。'
+    else if(noodle=='蒸し中華麺')'野菜を洗い、鍋に湯を沸かす。麺は主菜の手順で加熱する。'
+    else '野菜を洗う。別鍋で麺を袋の表示時間どおりゆでて湯を切る。',
+    '${side}　$prep 湯を切る。${finish.isEmpty?"":"副菜用（1人分）$seasoning。$finish"}',
     m.method,
     if(slot!=0)'肉・魚は中心75℃で1分以上を目安に十分に加熱する。時間は厚さや火力に合わせて延長する。',
     if(swap==4)'お弁当は十分に冷ましてから詰め、保冷する。',
-    'ご飯と副菜を人数分に取り分ける。${slot==0?"牛乳を添える。":""}',
-  ],'${label}ご飯 $rice g ・ ${m.name} ${quantity(m.items.keys.first,m.items.values.first)}\n$side ${v}g$milk',accompaniments);
+    '人数分に取り分ける。${milkOn?"牛乳を添える。":""}',
+  ],'${label}$staple ・ ${m.name} ${quantity(m.items.keys.first,m.items.values.first)}\n$side ${v}g$milk',accompaniments);
 }
 Map<String,num> groceries(Iterable<Dish> meals,int people){
   final result=<String,num>{};

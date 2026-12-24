@@ -253,7 +253,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           for(int i=0;i<=options.length;i++)ListTile(
             title:Text(i==0?'元の献立に戻す':options[i-1]),
             trailing:(widget.data[dateKey]?[field]??0)==i?const Icon(Icons.check_circle,color:green):null,
-            onTap:()=>Navigator.pop(ctx,i)),
+            onTap:i>0&&options[i-1]=='条件に合う献立がありません'?null:()=>Navigator.pop(ctx,i)),
         ]))));
     if(selected==null||!mounted||busy||day!=dateKey||!subscribed)return;
     final r=<String,dynamic>{...?widget.data[dateKey]};
@@ -280,7 +280,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       subtitle:Text(subscribed?lab?'検証用・料金は発生しません':'利用中':subPrice==null?'食事の置き換え・詳しい週報・広告なし':'月額 $subPrice ・ 自動更新'),
       onExpansionChanged:(v){if(v)checkStore();},children:[
         const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
-          '外食・コンビニ・お弁当・主菜の変更、先週の実績に合わせた運動調整、詳しい週報と4週間の体重分析。広告を見ずにおやつを受け取れます。習慣12枠と限定の部屋・装飾も含みます。')),
+          '献立の再抽選とお気に入りが無制限。節約・時短・食材の使い回し、外食・コンビニ・お弁当・主菜の変更、先週の実績に合わせた運動調整、詳しい週報と4週間の体重分析。広告を見ずにおやつを受け取れます。習慣12枠と限定の部屋・装飾も含みます。')),
         if(profile['paidSlots']==true)const Padding(padding:EdgeInsets.all(12),child:Text('購入済みの買い切り特典は、月額プランを解約しても残ります。')),
         if(lab)SwitchListTile(title:const Text('月額特典を試す'),value:subscribed,onChanged:busy?null:(v)=>save('profile',{...profile,'monthly':v}))
         else ...[

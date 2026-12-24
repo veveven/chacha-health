@@ -1,3 +1,4 @@
+import 'food_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'program.dart';
@@ -61,13 +62,83 @@ class _KitchenState extends State<Kitchen>{
         }),
     ],
   ]);
-  void recipe(DailyProgram day,int slot){
-    final dish=day.dish(slot);
+  late final prefs=Map<String,dynamic>.from(widget.plan.p);
+  List get saved=>prefs['cookbook']??[];
+  bool get plus=>widget.plan.plus;
+  bool get used=>!plus&&prefs['lastDraw']==today;
+  void notice(String message)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));
+  Future<bool> write(Map<String,dynamic> patch)async{
+    if(!mounted||saving)return false;
+    setState(()=>saving=true);
+    final ok=await widget.persist(patch);
+    if(!mounted)return false;
+    setState((){
+      if(ok)prefs.addAll(patch);
+      saving=false;
+    });
+    if(!ok)notice('保存できませんでした。もう一度お試しください。');
+    return ok;
+  }
+  Future<void> settings()async{
+    final result=await Navigator.push<Map<String,dynamic>>(context,MaterialPageRoute(builder:(_)=>FoodSettings(prefs['menuPrefs']??{},plus)));
+    if(result!=null)await write({'menuPrefs':result});
+  }
+  Future<void> reroll(DailyProgram day,int slot)async{
+    if(used||saving)return;
+    final key='${day.day}/$slot';
+    final draws=Map<String,dynamic>.from(prefs['draws']??{})..removeWhere((k,v)=>k.compareTo(dayOffset(today,7))<0);
+    final current=day.dish(slot);
+    for(int delta=1;delta<=100;delta++){
+      final int turn=(draws[key]??0)+delta;
+      final next=day.rules.choose(day.menuDay,slot,day.portion,0,turn:turn);
+      if(next.title==current.title||next.title==missing)continue;
+      draws[key]=turn;
+      if(await write({'draws':draws,if(!plus)'lastDraw':today})){
+        notice('「${next.title}」に変更しました。買い物リストも更新しました。');
+      }
+      return;
+    }
+    if(mounted)notice('別の候補がありません。献立の設定をご確認ください。');
+  }
+  Future<void> favorites()async{
+    final chosen=await showModalBottomSheet<int>(context:context,useSafeArea:true,showDragHandle:true,builder:(ctx)=>ListView(shrinkWrap:true,children:[
+      ListTile(title:Text('お気に入り ・ ${saved.length}${plus?"件":"/5件"}'),subtitle:const Text('登録したときのレシピです。現在の献立設定は反映されません。')),
+      if(saved.isEmpty)const ListTile(title:Text('料理を開いてハートで登録できます。')),
+      for(final (i,f) in saved.indexed)ListTile(leading:const Icon(Icons.favorite),title:Text(f['title']),subtitle:Text(f['side']),onTap:()=>Navigator.pop(ctx,i)),
+    ]));
+    if(!mounted||chosen==null)return;
+    final f=saved[chosen];
+    recipe(widget.plan,f['slot'],stored:Dish(f['title'],Map<String,num>.from(f['items']),List<String>.from(f['steps']),f['summary'],f['side']));
+  }
+
+  void recipe(DailyProgram day,int slot,{Dish? stored}){
+    final dish=stored??day.dish(slot);
+    final id='${dish.title}/${dish.accompaniments}';
+    bool liked()=>saved.any((f)=>f['id']==id);
+    final checked=day.data[day.day]?['_meal$slot']==true;
+    final swapped=plus&&(day.data[day.day]?['swap$slot']??0)!=0;
     showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,showDragHandle:true,
       builder:(ctx)=>StatefulBuilder(builder:(c,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(20,0,20,32),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('${date(day.day)} ・ ${slots[slot]}'),
+          Text(stored==null?'${date(day.day)} ・ ${slots[slot]}':'保存したレシピ ・ ${slots[slot]}'),
+          Wrap(spacing:8,children:[
+            if(dish.items.isNotEmpty)TextButton.icon(icon:Icon(liked()?Icons.favorite:Icons.favorite_border),
+              label:Text(liked()?'登録を解除':!plus&&saved.length>=5?'5件登録済み ・ 茶々プラスで無制限':'お気に入り'),
+              onPressed:saving||!liked()&&!plus&&saved.length>=5?null:()async{
+                final list=[for(final f in saved)if(f['id']!=id)f,if(!liked()){'id':id,'slot':slot,'title':dish.title,'side':dish.accompaniments,'items':dish.items,'summary':dish.summary,'steps':dish.steps}];
+                final task=write({'cookbook':list});
+                update((){});
+                await task;
+                if(c.mounted)update((){});
+              }),
+            if(stored==null)TextButton.icon(icon:const Icon(Icons.shuffle),
+              label:Text(checked?'記録済み':swapped?'置き換えを解除して再抽選':used?'本日の無料分は使用済み':plus?'この食事を再抽選':'再抽選（無料で1日1回）'),
+              onPressed:saving||used||checked||swapped||day.day.compareTo(today)<0?null:(){
+                Navigator.pop(ctx);
+                reroll(day,slot);
+              }),
+          ]),
           Text(dish.title,style:Theme.of(c).textTheme.headlineSmall),
           Text('1人分の目安　${dish.summary}'),
           if(dish.items.isNotEmpty)...[
@@ -79,7 +150,7 @@ class _KitchenState extends State<Kitchen>{
             const Text('手順',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
           ],
           for(final (i,text) in dish.steps.indexed)Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('${i+1}.  $text')),
-          if(slot<3&&dish.items.containsKey('ご飯'))const Text('時間は1人分の目安。人数が多いときは鍋に詰め込まず、数回に分けて調理してください。生肉・魚用と野菜用で包丁とまな板を分けましょう。'),
+          if(slot<3&&dish.items.isNotEmpty)const Text('時間は1人分の目安。人数が多いときは鍋に詰め込まず、数回に分けて調理してください。生肉・魚用と野菜用で包丁とまな板を分けましょう。'),
           Center(child:TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('閉じる'))),
         ]))));
   }
@@ -97,14 +168,17 @@ class _KitchenState extends State<Kitchen>{
   }
   @override
   Widget build(BuildContext context){
-    final week=[for(int i=0;i<7;i++)DailyProgram(widget.plan.p,widget.plan.data,dayOffset(start,-i))];
+    final week=[for(int i=0;i<7;i++)DailyProgram(prefs,widget.plan.data,dayOffset(start,-i))];
     final range='${date(start)} 〜 ${date(week.last.day)}';
     final cart=groceries([for(final d in week)if(d.food)for(int i=0;i<4;i++)d.dish(i)],people);
     final marks=List<String>.from(checks[start]??[]);
     String item(String key)=>'${key}　${quantity(key,cart[key]!)}';
     final keys=cart.keys.toList()..sort((a,b)=>groupOf(a).compareTo(groupOf(b)));
     final pending=keys.where((k)=>!marks.contains(item(k))).toList();
-    return Scaffold(appBar:AppBar(title:const Text('1週間の食事')),body:SafeArea(child:Column(children:[
+    return Scaffold(appBar:AppBar(title:const Text('1週間の食事'),actions:[
+      IconButton(tooltip:'お気に入り一覧',icon:const Icon(Icons.favorite_outline),onPressed:saving?null:favorites),
+      IconButton(tooltip:'献立の設定',icon:const Icon(Icons.tune),onPressed:saving?null:settings),
+    ]),body:SafeArea(child:Column(children:[
       Row(mainAxisAlignment:MainAxisAlignment.center,children:[
         IconButton(tooltip:'前の7日間',onPressed:saving||start.compareTo(today)<=0?null:()=>change(from:dayOffset(start,7)),icon:const Icon(Icons.chevron_left)),
         Flexible(child:TextButton(onPressed:saving?null:()=>change(from:today),child:Text('$range\nタップで今日から7日間',textAlign:TextAlign.center))),
@@ -116,9 +190,11 @@ class _KitchenState extends State<Kitchen>{
         selected:{shopping},onSelectionChanged:(v)=>setState(()=>shopping=v.first)),
       const SizedBox(height:8),
       Expanded(child:ListView(key:ValueKey((start,shopping)),padding:const EdgeInsets.all(12),children:[
+        if(week.any((d)=>d.food&&List.generate(4,d.dish).any((m)=>m.title==missing)))
+          const Text('条件に合わない食事は買い物に含まれません。右上の献立の設定を確認してください。'),
         if(week.any((d)=>!d.food))const Text('提案を休止している日は集計対象外です。'),
         if(!shopping)...[
-          const Text('料理をタップすると材料と手順を確認できます。人数は調理量と買い物に反映されます。'),
+          const Text('右上で苦手な食材や魚の頻度を設定できます。料理をタップしてレシピ・お気に入り・再抽選へ。'),
           for(final d in week)Card(child:Column(children:[
             ListTile(title:Text('${date(d.day)}${d.day==today?"　今日":""}',style:const TextStyle(fontWeight:FontWeight.bold))),
             if(!d.food)Text(d.reason??'休止中') else for(int i=0;i<4;i++)

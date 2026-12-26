@@ -296,11 +296,11 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     if(mounted)setState(()=>subStatus='unavailable');
   }
   Widget membership()=>panel([
-    ExpansionTile(title:const Text('茶々プラス ・ 月額プラン'),leading:const Icon(Icons.workspace_premium_outlined,color:green),
+    ExpansionTile(title:const Text('茶々プレミアム（月額）'),leading:const Icon(Icons.workspace_premium_outlined,color:green),
       subtitle:Text(subscribed?lab?'検証用・料金は発生しません':'利用中':subPrice==null?'食事の置き換え・詳しい週報・広告なし':'月額 $subPrice ・ 自動更新'),
       onExpansionChanged:(v){if(v)checkStore();},children:[
         const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
-          '献立の再抽選とお気に入りが無制限。節約・時短・食材の使い回し、外食・コンビニ・お弁当・主菜の変更、先週の実績に合わせた運動調整、詳しい週報と4週間の体重分析。広告を見ずにおやつを受け取れます。習慣12枠と限定の部屋・装飾も含みます。')),
+          '契約中は茶々プラスの全特典が含まれます。別途購入は不要です。\n献立の再抽選とお気に入りが無制限。節約・時短・食材の使い回し、外食・コンビニ・お弁当・主菜の変更、先週の実績に合わせた運動調整、詳しい週報と4週間の体重分析。広告を見ずにおやつを受け取れます。')),
         if(profile['paidSlots']==true)const Padding(padding:EdgeInsets.all(12),child:Text('購入済みの買い切り特典は、月額プランを解約しても残ります。')),
         if(lab)SwitchListTile(title:const Text('月額特典を試す'),value:subscribed,onChanged:busy?null:(v)=>save('profile',{...profile,'monthly':v}))
         else ...[
@@ -379,14 +379,14 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         await showModalBottomSheet<void>(context:nav.currentState!.overlay!.context,
           showDragHandle:true,builder:(_)=>SingleChildScrollView(child:Padding(
             padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
-              const Text('茶々プレミアム',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-              const Text('買い切りで限定ベッド、宝石の飾り、限定の部屋、習慣12枠、達成率の分析が使えます。'),
+              const Text('茶々プラス（買い切り）',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+              const Text('一度の購入で限定ベッド、宝石の飾り、限定の部屋、習慣12枠、達成率の分析が使えます。月額限定の献立・週報機能は含みません。'),
               const SizedBox(height:12),
               if(storeStatus=='ready'&&!premium)FilledButton(onPressed:(){
                 Navigator.pop(nav.currentState!.overlay!.context);
                 buySlots();
               },child:Text('購入する  ${storePrice??""}'))
-              else Text(premium?'購入済みです。ベッドを選べます。':'現在、購入を利用できません。'),
+              else Text(premium?'ベッドを選べます。':'現在、購入を利用できません。'),
             ]))));
         return;
       }
@@ -415,15 +415,15 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     return selected==3&&!premium?0:selected;
   }
   Widget slotOptions(int count,{bool review=false})=>ExpansionTile(
-    title:Text(review?'期間を比較する ・ プレミアム':'習慣の登録枠　$count / ${habitLimit(profile)}'),
-    subtitle:Text(subscribed?'茶々プラス利用中 ・ 12枠':review?'体重・睡眠・歩数の平均を前の同じ日数と比較。買い切りで利用できます。':'無料5枠 ・ 広告で6枠 ・ 買い切りで12枠'),
+    title:Text(review?'期間を比較する':'習慣の登録枠　$count / ${habitLimit(profile)}'),
+    subtitle:Text(subscribed?'茶々プレミアム利用中 ・ 12枠':review?'体重・睡眠・歩数の平均を前の同じ日数と比較。買い切り・月額どちらでも利用できます。':'無料5枠 ・ 広告で6枠 ・ 有料で12枠'),
     onExpansionChanged:(open){if(open)checkStore();},
     children:[
       if(!premium&&!review)ListTile(title:const Text('テスト広告を見て1枠追加'),
         subtitle:const Text('この端末で1回限り'),
         trailing:profile['adSlot']==true?const Icon(Icons.check_circle,color:green):
           TextButton(onPressed:busy||watching?null:()=>earn('slot'),child:Text(watching?'読込中':'広告を見る'))),
-      if(!subscribed||profile['paidSlots']==true)ListTile(title:const Text('茶々プレミアム（買い切り）'),
+      if(!subscribed||profile['paidSlots']==true)ListTile(title:const Text('茶々プラス（買い切り）'),
         subtitle:Text(profile['paidSlots']==true?'購入済み':switch(storeStatus){
           'pending'=>'お支払いの完了を待っています',
           'opening'=>'Google Playで確認中',
@@ -433,7 +433,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         }),
         trailing:storeStatus=='ready'&&profile['paidSlots']!=true?
           TextButton(onPressed:busy?null:buySlots,child:Text(storePrice??'価格を確認')):null),
-      const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('健康記録の期間比較と習慣12枠。旅の表紙選択、限定の部屋・ダイヤ・限定ベッド・よろこびジャンプと、記録日の習慣別達成率が使えます。')),
+      const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('茶々プラスは一度のお支払いで使えます。茶々プレミアム（月額）の契約中も以下の特典が使えます。\n健康記録の期間比較と習慣12枠。旅の表紙選択、限定の部屋・ダイヤ・限定ベッド・よろこびジャンプと、記録日の習慣別達成率が使えます。')),
       TextButton(onPressed:checkStore,child:const Text('購入状況を確認・復元')),
     ]);
   bool syncing=false;
@@ -871,7 +871,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                 child:Center(child:Text('${stops[i]} 日',style:const TextStyle(color:green,fontWeight:FontWeight.bold)))))))),
         ])
       ])),
-      if(!premium)TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('プレミアムで好きな絵を表紙に ・ 習慣の登録枠へ')),
+      if(!premium)TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('有料プランで好きな絵を表紙に ・ 習慣の登録枠へ')),
     ]);
   }
   final homeScroll=ScrollController();
@@ -1608,7 +1608,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           ])),
         ]),
         if(!life.gone)panel([
-      ExpansionTile(title:const Text('ベッドを受け取る'),subtitle:Text(subscribed?'茶々プラス ・ 広告なし':watching?'広告を読み込み中…':'テスト広告を見て受け取る'),
+      ExpansionTile(title:const Text('ベッドを受け取る'),subtitle:Text(subscribed?'茶々プレミアム ・ 広告なし':watching?'広告を読み込み中…':'テスト広告を見て受け取る'),
         children:[
           for(final e in {'bed':'ミルクティーのベッド'}.entries)
             ListTile(title:Text(e.value),
@@ -1620,7 +1620,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         KeyedSubtree(key:albumAnchor,child:album(trip)),
         if(premium)...[
           ListTile(leading:const SizedBox(width:62,height:46,child:PlaceView(-2)),
-            title:const Text('夕暮れの山荘'),subtitle:const Text('茶々プレミアム'),
+            title:const Text('夕暮れの山荘'),subtitle:const Text('茶々プラス・茶々プレミアム共通'),
             trailing:Icon(place==-2?Icons.check_circle:Icons.chevron_right),
             onTap:busy?null:()=>save('profile',{...profile,'place':-2})),
           const Text('起きている茶々をダブルタップすると、よろこびジャンプ！'),

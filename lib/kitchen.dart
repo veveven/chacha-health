@@ -125,7 +125,7 @@ class _KitchenState extends State<Kitchen>{
           Text(stored==null?'${date(day.day)} ・ ${slots[slot]}':'保存したレシピ ・ ${slots[slot]}'),
           Wrap(spacing:8,children:[
             if(dish.items.isNotEmpty)TextButton.icon(icon:Icon(liked()?Icons.favorite:Icons.favorite_border),
-              label:Text(liked()?'登録を解除':!plus&&saved.length>=5?'5件登録済み ・ 茶々プラスで無制限':'お気に入り'),
+              label:Text(liked()?'登録を解除':!plus&&saved.length>=5?'5件登録済み ・ 茶々プレミアムで無制限':'お気に入り'),
               onPressed:saving||!liked()&&!plus&&saved.length>=5?null:()async{
                 final list=[for(final f in saved)if(f['id']!=id)f,if(!liked()){'id':id,'slot':slot,'title':dish.title,'side':dish.accompaniments,'items':dish.items,'summary':dish.summary,'steps':dish.steps}];
                 final task=write({'cookbook':list});

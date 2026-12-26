@@ -18,7 +18,7 @@ const privacyText='''Chacha Health　プライバシーポリシー
 記録はこのアプリ内で削除するか、アプリのデータを消去またはアンインストールするまで端末内に保存します。「設定」から全記録を削除できます。書き出した暗号化ファイルや平文のCSVは選んだ保存先（クラウドを含む）で別途管理・削除してください。共有済みの情報、ヘルスコネクトの原本、Google Playの購入履歴や契約は消えません。
 
 お問い合わせ
-Chacha Health 開発者への連絡には配布元のサポート窓口をご利用ください。健康記録や復元コードを送らないでください。''';
+Chacha Health 開発者（veveven）へのお問い合わせは配布元のサポート窓口、または https://github.com/veveven/chacha-health/issues へ。公開窓口には個人情報・健康記録・復元コードを書き込まないでください。''';
 const medicalNote='本アプリは医療機器ではなく、疾患の診断・治療・予防を目的としません。健康上の判断は医師などの専門家にご相談ください。';
 class PrivacyPage extends StatelessWidget{
   const PrivacyPage({super.key});

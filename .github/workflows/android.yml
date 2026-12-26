@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, feature/release-rc1]
-    paths: ['lib/**', 'test/**', 'android/**', 'platform/**', 'assets/**', 'pubspec.*', '.github/workflows/android.yml']
+    paths: ['lib/**', 'test/**', 'android/**', 'platform/**', 'assets/**', 'store/**', 'pubspec.*', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.7'
+      - name: Install image and Japanese font tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick fonts-noto-cjk
       - name: Prepare Android project
         run: |
           flutter create --no-pub --platforms android --org com.veveven --project-name chacha_health "$RUNNER_TEMP/chacha_health"
@@ -42,6 +46,13 @@ jobs:
           name: Visual-check
           path: test/boards/*.png
           retention-days: 2
+      - name: Render store images
+        run: flutter test --dart-define=STORE_SHOTS=true test/store_visual_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chacha-store
+          path: store/
+          retention-days: 5
       - run: flutter build apk --dart-define=CHACHA_LAB=true --release --target-platform android-arm64
       - uses: actions/upload-artifact@v4
         with:

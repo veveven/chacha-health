@@ -1655,6 +1655,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       scaffoldMessengerKey: messenger,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily:const bool.fromEnvironment("STORE_SHOTS")?"StoreJP":null,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff17624b)),
         scaffoldBackgroundColor: const Color(0xfff6f6ef),
       ),

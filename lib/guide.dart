@@ -8,11 +8,14 @@ const simpleMode='かんたん記録';
 const coachMode='おまかせダイエット';
 String usage(Map p)=>p['coachMode']??(p['autoFood']==true||p['autoMove']==true?coachMode:simpleMode);
 
+typedef Measurements=({num? weight,num? goal,String source});
+
 class StartGuide extends StatefulWidget{
   final Map profile;
-  final num? weight;
+  final Measurements Function() read;
+  final Future<void> Function(String field) edit;
   final String? choice;
-  const StartGuide(this.profile,this.weight,{this.choice,super.key});
+  const StartGuide(this.profile,this.read,this.edit,{this.choice,super.key});
   @override
   State<StartGuide> createState()=>_StartGuideState();
 }
@@ -21,8 +24,7 @@ class _StartGuideState extends State<StartGuide>{
   late final Map p=widget.profile;
   late String mode=widget.choice??usage(p);
   late final values=<String,String>{
-    'weight':widget.weight?.toString()??'',
-    for(final k in ['height','years','goal'])k:p[k]?.toString()??'',
+    for(final k in ['height','years'])k:p[k]?.toString()??'',
   };
   late String sex=p['sex']??'未設定',activity=p['activity']??'座り仕事が中心',experience=p['experience']??'これから';
   late bool lowImpact=p['lowImpact']==true;
@@ -34,7 +36,7 @@ class _StartGuideState extends State<StartGuide>{
   Widget number(String key,String label,String unit)=>Padding(
     padding:const EdgeInsets.only(bottom:12),child:TextFormField(key:ValueKey(key),
       initialValue:values[key],keyboardType:TextInputType.numberWithOptions(decimal:key!='years'),
-      textInputAction:key=="years"||key=="goal"&&mode==simpleMode?TextInputAction.done:TextInputAction.next,onChanged:(s)=>values[key]=s.trim(),
+      textInputAction:key=="years"?TextInputAction.done:TextInputAction.next,onChanged:(s)=>values[key]=s.trim(),
       decoration:InputDecoration(border:const OutlineInputBorder(),labelText:label,suffixText:unit,isDense:true)));
   Widget chips(String label,String current,List<String> choices,ValueChanged<String> change)=>Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -47,19 +49,25 @@ class _StartGuideState extends State<StartGuide>{
     final guided=mode==coachMode;
     final result=<String,dynamic>{'coachMode':mode,'autoFood':false,'autoMove':false};
     void fail(String msg)=>setState(()=>error=msg);
-    for(final key in ['weight','goal',if(guided)...['height','years']]){
+    final current=widget.read();
+    if(guided&&(current.weight==null||current.goal==null)){
+      fail('体重と目標体重を登録してください。');
+      return;
+    }
+    for(final key in ['height','years']){
       final raw=values[key]!;
-      if(raw.isEmpty&&!guided)continue;
+      if(raw.isEmpty&&!guided){result[key]=null;continue;}
       final n=parseEntry(key,raw);
       if(n==null||!n.isFinite||n<=0||n>999||(key=='height'&&(n<50||n>270))||
         (key=='years'&&(n is! int||n<18||n>120))){
-        fail('体重・目標・身長は正の数、年齢は18歳以上の整数で入力してください。');
+        fail('身長は50〜270cm、年齢は18〜120歳の整数で入力してください。');
         return;
       }
       result[key]=n;
     }
     result['nickname']=nickname;
-    if(unsafeGoal(result['height']??p['height'],result['years']??p['years'],result['goal'])){
+    result['sex']=sex;
+    if(unsafeGoal(result['height'],result['years'],current.goal)){
       fail('身長・年齢に対して目標体重が低すぎます。無理のない目標を設定してください。');
       return;
     }
@@ -68,17 +76,26 @@ class _StartGuideState extends State<StartGuide>{
         fail('安全のため、健康状態と注意事項を確認してください。');
         return;
       }
-      result.addAll({'activity':activity,'sex':sex,'experience':experience,'lowImpact':lowImpact,
-        'restricted':restricted,'autoFood':!restricted,'autoMove':!restricted,
-        'level':experience=='これから'||lowImpact||result['years']>=65?'軽め':'標準',
-        'rope':false,'moreRice':activity=='よく動く'});
+      final existing=p['coachMode']==coachMode&&p['restricted']!=true;
+      result.addAll({'activity':activity,'experience':experience,'lowImpact':lowImpact,
+        'restricted':restricted,'autoFood':!restricted&&(!existing||p['autoFood']!=false),'autoMove':!restricted&&(!existing||p['autoMove']!=false),
+        'level':existing&&experience==p['experience']&&p['level']!=null?p['level']:experience=='これから'||lowImpact||result['years']>=65?'軽め':'標準',
+        'rope':existing&&p['rope']==true,'moreRice':existing&&activity==p['activity']?p['moreRice']==true:activity=='よく動く'});
     }
     Navigator.pop(context,result);
   }
   @override
   Widget build(BuildContext context){
     final guided=mode==coachMode;
-    return Scaffold(appBar:AppBar(title:const Text('茶々との始め方')),body:SafeArea(child:SingleChildScrollView(
+    final current=widget.read();
+    Widget measure(String key,String label,num? value)=>ListTile(
+      key:ValueKey(key),contentPadding:EdgeInsets.zero,title:Text(label),
+      trailing:Text(value==null?'＋ 登録':'$value kg',style:const TextStyle(color:pine,fontWeight:FontWeight.bold)),
+      onTap:()async{
+        await widget.edit(key);
+        if(mounted)setState(()=>error=null);
+      });
+    return Scaffold(appBar:AppBar(title:Text(p['coachMode']==null?'茶々との始め方':'記録スタイルとプロフィール')),body:SafeArea(child:SingleChildScrollView(
       keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
       padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         const Text('ひとりじゃ続かない。\n茶々となら、続けられる。',style:TextStyle(fontSize:23,height:1.35,fontWeight:FontWeight.w800,color:pine)),
@@ -95,11 +112,13 @@ class _StartGuideState extends State<StartGuide>{
         Text(guided?'あなたのプロフィール':'空欄のままでも始められます',style:const TextStyle(fontWeight:FontWeight.bold)),
         const SizedBox(height:14),
         TextFormField(initialValue:nickname,maxLength:16,decoration:const InputDecoration(labelText:'茶々からの呼び名（任意）',border:OutlineInputBorder()),onChanged:(v)=>nickname=v.trim()),
-        number('weight','今日の体重','kg'),
-        number('goal','目標体重','kg'),
+        measure('weight',current.source,current.weight),
+        measure('goal','目標体重',current.goal),
+        const Text('ホームと同じ記録です。タップして保存するとすぐに反映されます。',style:TextStyle(fontSize:12)),
+        const SizedBox(height:14),
+        number('height','身長','cm'),number('years','年齢','歳'),
+        chips('性別（任意）',sex,['未設定','男性','女性'],(v)=>sex=v),
         if(guided)...[
-          number('height','身長','cm'),number('years','年齢','歳'),
-          chips('性別（任意）',sex,['未設定','男性','女性'],(v)=>sex=v),
           chips('普段の活動量',activity,['座り仕事が中心','立ち仕事が多い','よく動く'],(v)=>activity=v),
           chips('運動経験',experience,['これから','時々運動する','習慣がある'],(v)=>experience=v),
           SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('関節への負担を抑えたい'),

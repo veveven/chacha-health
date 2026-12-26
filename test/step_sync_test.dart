@@ -12,6 +12,7 @@ void main(){
     };
     await t.pumpWidget(Health(rows,(k,v)async{}));
     await t.pump();
+    await t.tap(find.text('記録'));await t.pump();await t.pump(const Duration(milliseconds:400));
     final accept=find.text('3500歩にする');
     await t.ensureVisible(accept);
     await t.pump();

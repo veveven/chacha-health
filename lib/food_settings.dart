@@ -16,7 +16,7 @@ class _FoodSettingsState extends State<FoodSettings>{
   Widget build(BuildContext context){
     Widget toggle(String key,String title,String note,{bool paid=true}){
       final locked=paid&&!widget.plus;
-      return SwitchListTile(title:Text(title),subtitle:Text(locked?'茶々プラス限定 ・ $note':note),
+      return SwitchListTile(title:Text(title),subtitle:Text(locked?'茶々プレミアム限定 ・ $note':note),
         value:!locked&&draft[key]==true,onChanged:locked?null:(v)=>setState(()=>draft[key]=v));
     }
     return Scaffold(appBar:AppBar(title:const Text('献立の設定')),body:SafeArea(child:Column(children:[

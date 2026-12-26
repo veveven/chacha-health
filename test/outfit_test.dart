@@ -45,7 +45,7 @@ void main(){
         await t.pump();
         await t.tap(tile);
         await t.pump();
-        expect(find.text(tier==1?'テスト広告を1回見て入手':'プレミアムの詳細'),findsOneWidget);
+        expect(find.text(tier==1?'テスト広告を1回見て入手':'茶々プラスの詳細'),findsOneWidget);
         expect(profile,isEmpty);
       }
     }

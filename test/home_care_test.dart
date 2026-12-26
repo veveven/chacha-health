@@ -15,7 +15,7 @@ void main(){
     Future<void> tap(String label)async{
       await t.tap(find.text(label));await t.pump();await t.pump(const Duration(milliseconds:500));await t.pump();
     }
-    for(final s in ['ごはん','おやつ']){
+    for(final s in ['ごはん','おやつ','茶々のようす','散歩']){
       expect(find.text(s).hitTestable(),findsOneWidget);
     }
     void meal(String kind){

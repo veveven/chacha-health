@@ -173,6 +173,35 @@ class _ClubState extends State<ClubPage>{
         ]),
       ]));
   }
+  Widget instructions(bool linked){
+    final steps=trainer?[
+      ('会員を追加','「会員を追加」で仮の呼び名を登録。連携用コードを本人だけに対面で渡します。'),
+      ('記録を確認','下の会員名を開き、「記録を取り込む」に会員から届いた記録コードを貼ります。'),
+      ('返信を渡す','「ひとことを作る」で助言を入力し、返信コードをコピーして会員に渡します。'),
+    ]:[
+      ('初回の連携','担当トレーナーに「会員を追加」をお願いし、受け取った連携用コードを下のボタンから登録します。'),
+      ('記録を渡す','直近7日分の体重や今日の習慣から共有したい項目を選びます。内容を確認し、記録コードをコピーして担当者に渡します。'),
+      ('返信を読む','「トレーナーの返信を取り込む」に返信コードを貼ると、この画面で読めます。茶々のひとことが表示されるときはホームにも届きます。'),
+    ];
+    return Card(elevation:0,color:const Color(0xffedf6f0),margin:EdgeInsets.zero,child:Padding(
+      padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(trainer?'会員の記録を見て、ひとことを返す':'担当トレーナーに記録を見せて、助言をもらう',
+          style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16,color:Color(0xff155b49))),
+        const SizedBox(height:6),
+        Text(trainer?'会員ごとに最後に取り込んだ内容が残ります。更新は手動です。':'担当者がいる方向けの任意機能です。ひとりで使う場合は設定不要です。'),
+        ExpansionTile(key:ValueKey((trainer,linked)),tilePadding:EdgeInsets.zero,
+          initiallyExpanded:trainer?people.isEmpty:!linked,
+          title:const Text('使い方 ・ 3つの手順'),
+          children:[for(final (i,step) in steps.indexed)
+            Padding(padding:const EdgeInsets.only(bottom:10),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              CircleAvatar(radius:12,child:Text('${i+1}',style:const TextStyle(fontSize:13))),
+              const SizedBox(width:9),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(step.$1,style:const TextStyle(fontWeight:FontWeight.bold)),Text(step.$2),
+              ])),
+            ]))]),
+      ])));
+  }
   @override
   Widget build(BuildContext context){
     final preview=widget.snapshot(weight,habits);
@@ -183,11 +212,15 @@ class _ClubState extends State<ClubPage>{
           ButtonSegment(value:false,label:Text('会員')),ButtonSegment(value:true,label:Text('トレーナー'))],
           selected:{trainer},onSelectionChanged:(s)=>setState(()=>trainer=s.first)),
         const SizedBox(height:12),
-        const Text('端末間でコードを手渡しする方式です。自動同期はありません。連携データは端末内で暗号化します。試用中は架空のデータを使ってください。端末ロックを使い、共用端末では利用しないでください。'),
+        const Text('試用中は架空の記録だけを使ってください。自動送信・自動同期はありません。',style:TextStyle(color:Color(0xff844823))),
+        const SizedBox(height:10),
+        instructions(linked),
+        const SizedBox(height:8),
+        const Text('連携データは端末内で暗号化します。ロックを設定した個人端末で使い、連携用コードは記録や返信と別の方法で渡してください。'),
         if(trainer)...[
           const SizedBox(height:14),
           FilledButton.icon(onPressed:()=>run(add),icon:const Icon(Icons.person_add_alt),label:const Text('会員を追加')),
-          const Text('会員に連携用コードを渡し、本人の同意を得た記録だけを取り込んでください。各会員の最新の共有内容を表示します。'),
+          const Text('本人の同意を得た記録だけを取り込んでください。会員名をタップすると、記録の取り込みと返信ができます。'),
           for(final name in people.keys)person(name),
         ]else if(!linked)...[
           const SizedBox(height:16),

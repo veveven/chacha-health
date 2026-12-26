@@ -62,11 +62,13 @@ void main(){
     expect(rows['profile']!['care']['potty'],0);
     await hit(find.text('ホーム'));
     expect(find.text('3200 歩'),findsOneWidget);
+    await hit(find.text('記録'));
     await hit(find.byTooltip('歩数を更新'));
     expect(rows['profile']!['bond'],3);
     granted=false;
     await hit(find.byTooltip('歩数を更新'));
     expect(rows['profile']!['stepAuto'],false);
+    await hit(find.text('ホーム'));
     expect(find.text('125 歩'),findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });

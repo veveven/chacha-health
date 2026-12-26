@@ -74,7 +74,12 @@ void main(){
     expect(data[date(DateTime.now())]?['_meal0'],true);
     await hit('設定');
     await hit('ジム連携 ・ 試用版');
+    expect(find.textContaining('担当者がいる方向け'),findsOneWidget);
+    expect(find.text('記録を渡す'),findsOneWidget);
     await hit('トレーナー');
+    expect(find.textContaining('会員ごとに最後に'),findsOneWidget);
+    await hit('使い方 ・ 3つの手順');
+    expect(find.text('返信を渡す'),findsOneWidget);
     expect(find.text('会員A'),findsOneWidget);
     expect(find.textContaining('習慣 1/1'),findsOneWidget);
     await t.pumpWidget(const SizedBox());

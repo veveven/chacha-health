@@ -3,15 +3,15 @@ from pathlib import Path
 app=Path('android/app')
 gradle=app/'build.gradle.kts'
 s=gradle.read_text()
-assert 'com.veveven.chacha_health.rc102' in s
+assert 'com.veveven.chacha_health.rc103' in s
 assert 'signingConfigs.getByName("debug")' in s
-s=s.replace('com.veveven.chacha_health.rc102','com.veveven.chacha_health')
+s=s.replace('com.veveven.chacha_health.rc103','com.veveven.chacha_health')
 s=s.replace('signingConfig = signingConfigs.getByName("debug")','signingConfig = null')
 s=s.replace('targetSdk = flutter.targetSdkVersion','targetSdk = 36')
 assert 'targetSdk = 36' in s and 'signingConfigs.getByName("debug")' not in s
 gradle.write_text(s)
 manifest=app/'src/main/AndroidManifest.xml'
-manifest.write_text(''.join(line.replace('Chacha Health RC2','Chacha Health') for line in manifest.read_text().splitlines(True) if 'com.google.android.gms.ads.APPLICATION_ID' not in line))
+manifest.write_text(''.join(line.replace('Chacha Health RC3','Chacha Health') for line in manifest.read_text().splitlines(True) if 'com.google.android.gms.ads.APPLICATION_ID' not in line))
 pub=Path('pubspec.yaml')
 pub.write_text(''.join(line for line in pub.read_text().splitlines(True) if 'google_mobile_ads' not in line))
 Path('lib/ads.dart').write_text('Future<bool> watch() async => true;\n')

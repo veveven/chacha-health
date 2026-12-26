@@ -7,7 +7,7 @@ import 'package:chacha_health/reflection.dart';
 import 'package:chacha_health/meal.dart';
 
 void main(){
-  testWidgets('terminal scene ignores taps and keeps writing',(t)async{
+  testWidgets('terminal scene keeps the exit available',(t)async{
     var closed=false;
     await t.pumpWidget(MaterialApp(home:ReflectionScene(gone:true,sound:false,close:()=>closed=true)));
     await t.pump();
@@ -20,7 +20,8 @@ void main(){
     await t.pump(const Duration(seconds:25));
     await t.tapAt(const Offset(120,150));
     expect(closed,false);
-    expect(find.text('演出を閉じる'),findsNothing);
+    await t.tap(find.text('演出を閉じる'));
+    expect(closed,true);
     await t.pumpWidget(const SizedBox());
   });
   test('distress and age reflect life state',(){

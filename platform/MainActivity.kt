@@ -29,6 +29,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 class MainActivity : FlutterFragmentActivity() {
+    private val documents = Documents(this)
     private var store: HabitStore? = null
     private var night: android.media.MediaPlayer? = null
     private fun silence() { night?.release(); night=null }
@@ -70,6 +71,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        documents.bind(MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/files"))
         MethodChannel(engine.dartExecutor.binaryMessenger,"chacha/club")
             .setMethodCallHandler { call, reply ->
                 lifecycleScope.launch {

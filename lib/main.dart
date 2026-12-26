@@ -1,3 +1,5 @@
+import 'privacy.dart';
+import 'records.dart';
 import 'kitchen.dart';
 import 'motion.dart';
 import 'guide.dart';
@@ -64,6 +66,7 @@ Future<void> main() async {
   try {
     final db = await openDatabase(
       'health.db',
+      onConfigure:(db)async{await db.rawQuery('PRAGMA secure_delete=ON');},
       version: 1,
       onCreate: (db, v) => db.execute(
         'CREATE TABLE journal(day TEXT PRIMARY KEY, body TEXT NOT NULL)',
@@ -96,6 +99,19 @@ Future<void> main() async {
       await db.insert('journal',{'day':'_tips','body':jsonEncode({'raw':raw,'day':d})},
         conflictAlgorithm:ConflictAlgorithm.replace);
     },checked:checked);
+    Future<void> replace(Journal rows)async{
+      await db.transaction((tx)async{
+        await tx.delete('journal');
+        final batch=tx.batch();
+        for(final entry in rows.entries){
+          batch.insert('journal',{'day':entry.key,'body':jsonEncode(entry.value)});
+        }
+        await batch.commit(noResult:true);
+      });
+      runApp(const SizedBox.shrink());
+      await WidgetsBinding.instance.endOfFrame;
+      await main();
+    }
     runApp(
       Health(data, (day, row) async {
         final stored=day=='profile'?await storeClub(row):row;
@@ -103,7 +119,7 @@ Future<void> main() async {
           'day': day,
           'body': jsonEncode(stored),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
-      },feed:feed),
+      },feed:feed,replace:replace),
     );
   } catch (_) {
     runApp(
@@ -120,8 +136,9 @@ class Health extends StatefulWidget {
   final Map<String, RowData> data;
   final Future<void> Function(String, RowData) write;
   final TipFeed? feed;
+  final Future<void> Function(Journal)? replace;
   final VoidCallback? exitLab;
-  const Health(this.data, this.write, {super.key,this.feed,this.exitLab});
+  const Health(this.data, this.write, {super.key,this.feed,this.exitLab,this.replace});
   @override
   State<Health> createState() => _Health();
 }
@@ -289,7 +306,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             'opening'=>'Google Playを開いています。',
             'ready'=>'月額 $subPrice。解約するまで毎月自動更新。Google Playの定期購入から解約できます。',
             'cancelled'=>'購入をキャンセルしました。',
-            _=>'この確認版では販売していません。設定の管理者モードで試せます。',
+            _=>'現在、購入を利用できません。',
           })),
           if(subscribed||subStatus=='ready')FilledButton(onPressed:busy?null:monthlyAction,
             child:Text(subscribed?'定期購入を管理・解約':'月額 $subPrice で登録')),
@@ -297,6 +314,18 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ],
       ]),
   ]);
+  bool get allowNight=>lab||life.mode=='life'&&profile['nightVisual']==true;
+  bool get showingNight=>allowNight&&life.v['reflection']==true;
+  Future<void> manageRecords()async{
+    if(busy||syncing||watching||widget.replace==null)return;
+    setState(()=>busy=true);
+    try{
+      await nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>RecordsPage(widget.data,(rows)async{
+        if(widget.feed?.loading==true)throw StateError('Loading');
+        await widget.replace!(rows);
+      })));
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
   bool get lab=>widget.exitLab!=null;
   String storeStatus='unavailable';
   String? storePrice;
@@ -354,7 +383,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                 Navigator.pop(nav.currentState!.overlay!.context);
                 buySlots();
               },child:Text('購入する  ${storePrice??""}'))
-              else Text(premium?'購入済みです。ベッドを選べます。':'この確認版では購入できません。管理者モードで試せます。'),
+              else Text(premium?'購入済みです。ベッドを選べます。':'現在、購入を利用できません。'),
             ]))));
         return;
       }
@@ -610,7 +639,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       context:nav.currentState!.overlay!.context,
       builder:(ctx)=>AlertDialog(
         title:Text(modes[mode]!),
-        content:Text('${explanations[mode]}\n\n健康記録やスタンプ、持ち物は残ります。'),
+        content:Text('${mode=='life'?'お別れを含みます。怖い演出は設定で許可した場合のみ表示します。\n':''}${explanations[mode]}\n\n健康記録やスタンプ、持ち物は残ります。'),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('戻る')),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(welcome?'迎える':'変更する')),
@@ -635,7 +664,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       const Icon(Icons.local_florist_outlined,color:green,size:34),
       const Text('茶々とのお別れ',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
       Text(life.v['memory'],textAlign:TextAlign.center),
-      if(life.darkEnding)const Padding(padding:EdgeInsets.all(20),child:InkWord(width:128)) else
+      if(life.darkEnding&&!allowNight)const Padding(padding:EdgeInsets.all(16),child:Text('茶々と過ごした時間を、ゆっくり振り返ってみよう。')) else if(life.darkEnding)const Padding(padding:EdgeInsets.all(20),child:InkWord(width:128)) else
       const Padding(padding:EdgeInsets.all(16),child:Text('お散歩で見つけた葉っぱも、一緒にお昼寝した日も、ずっと大切な思い出だよ。ありがとう。\n　　　　　　　　　茶々より')),
       if(life.n('farewells')==1)
         const Text('「ずっと一緒」が解放されました',textAlign:TextAlign.center,style:TextStyle(color:green,fontWeight:FontWeight.bold)),
@@ -691,6 +720,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   void refreshPet(){
     life=Life(profile,day)..settle(DateTime.now().millisecondsSinceEpoch);
     life.advance(day,widget.data,choices(profile).keys,Map<String,dynamic>.from(profile['care']??{}));
+    if(!allowNight)life.v['reflection']=false;
     pet=Care(profile,DateTime.now());
     if(life.gone){
       pet.v['locked']=false;
@@ -735,6 +765,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
 
     if(key=='rough'||key=='wake'){
       life.disturb(DateTime.now().millisecondsSinceEpoch);
+      if(!allowNight)life.v['reflection']=false;
       if(life.n('stress')>=2){
         pet.mood(-8);
         messenger.currentState?.hideCurrentSnackBar();
@@ -991,6 +1022,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
                   refresh(() => error = '入力値を確認してください');
                   return;
                 }
+                if(field=='goal'&&unsafeGoal(profile['height'],profile['years'],x)){
+                  refresh(()=>error='年齢と身長に対して目標が低すぎます');
+                  return;
+                }
                 Navigator.pop(ctx, x.toString());
               },
               child: const Text('保存'),
@@ -1020,7 +1055,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
   int tipIndex = 0;
   Future<void> refreshTips({bool force=false})async{
     final feed=widget.feed;
-    if(feed==null||feed.loading||profile['mute']==true||(!force&&profile['tipAuto']==false))return;
+    if(feed==null||feed.loading||profile['mute']==true||(!force&&profile['tipAuto']!=true))return;
     final pending=feed.refresh(date(DateTime.now()),force:force);
     if(force)setState((){});
     await pending;
@@ -1081,7 +1116,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (result == null || !mounted || pet.locked) return;
+    if (result == null || !mounted) return;
     final slots=Map<String,String>.from(profile['periods']??{});
     if (result.isEmpty) {
       list.remove(id);
@@ -1148,7 +1183,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             child:Text('トレーナーより\n${profile["club"]["note"]["message"]}',style:const TextStyle(color:green))),
           if(extras.isNotEmpty&&tipIndex%messages.length==0)
             Padding(padding:const EdgeInsets.only(bottom:6),child:Text(extras.first,style:const TextStyle(color:green))),
-          Text(messages[tipIndex % messages.length]),
+          Text("${(profile['nickname']??'').isEmpty?'':'${profile['nickname']}、'}${messages[tipIndex % messages.length]}"),
           if(w!=null&&height!=null&&tipIndex%messages.length==0)
             Text(worldTips[seed%worldTips.length]),
         ]),
@@ -1221,7 +1256,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
     final checks = panel([
       if(pet.locked)ListTile(
         title:const Text('茶々と仲直りしよう'),
-        subtitle:Text('習慣をあと${recoveryGoal(items.length)-progress}個達成すると編集できます。翌日にも引き継げます。'),
+        subtitle:Text('習慣をあと${recoveryGoal(items.length)-progress}個達成すると仲直りできます。翌日にも引き継げます。'),
       ),
 
       ListTile(
@@ -1268,7 +1303,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           for(final e in items.entries.where((e)=>periodOf(profile,e.key)==period))
         ...[CheckboxListTile(
           subtitle:tab!=1||details[e.key]==null?null:Text(details[e.key]!),
-          secondary: tab == 1 && !pet.locked && !autoLabels.containsKey(e.key)
+          secondary: tab == 1 && !autoLabels.containsKey(e.key)
               ? IconButton(
                   tooltip: '習慣を編集',
                   icon: const Icon(Icons.edit_outlined),
@@ -1293,7 +1328,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         ],
         ],
       if(tab==1)slotOptions(manualCount),
-      if (!pet.locked && (tab == 1 || items.isEmpty) && manualCount<habitLimit(profile))
+      if ((tab == 1 || items.isEmpty) && manualCount<habitLimit(profile))
         TextButton.icon(
           onPressed: busy ? null : () => editHabit(),
           icon: const Icon(Icons.add),
@@ -1543,6 +1578,10 @@ class _Health extends State<Health> with WidgetsBindingObserver {
         panel([ListTile(leading:const Icon(Icons.groups_outlined),title:const Text('ジム連携 ・ 試用版'),
           subtitle:Text(profile['clubBox']!=null?'連携情報を開けません。端末のロック解除後に再起動してください。':'記録の共有、会員一覧、トレーナーのひとこと'),trailing:const Icon(Icons.chevron_right),onTap:busy||profile['clubBox']!=null?null:openClub)]),
         if(!lab)stepSettings(),
+        if(!lab)panel([
+          if(widget.replace!=null)ListTile(leading:const Icon(Icons.folder_outlined),title:const Text('記録の管理'),subtitle:const Text('バックアップ・復元・体重CSV・全記録の削除'),onTap:busy||syncing||watching?null:manageRecords),
+          ListTile(leading:const Icon(Icons.privacy_tip_outlined),title:const Text('プライバシーと健康情報'),onTap:()=>nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>const PrivacyPage()))),
+        ]),
         if(!lab&&const bool.fromEnvironment('CHACHA_LAB'))
           panel([ListTile(title:const Text('管理者モード'),leading:const Icon(Icons.science_outlined),
             subtitle:const Text('確認版専用。全エリア解放済みの試用データで検証します。終了すると変更は消えます。'),
@@ -1573,7 +1612,7 @@ class _Health extends State<Health> with WidgetsBindingObserver {
           SwitchListTile(
             title:const Text('自動更新',maxLines:1),
             subtitle:const Text('新しいひとことが自動で追加されます。ミュート中はお休みします。'),
-            value:profile['tipAuto']!=false,
+            value:profile['tipAuto']==true,
             onChanged:busy?null:(v)async{
               await save('profile',{...profile,'tipAuto':v});
               if(v&&mounted)refreshTips();
@@ -1599,9 +1638,12 @@ class _Health extends State<Health> with WidgetsBindingObserver {
 
         modesPanel(),
         if(life.mode=='life')panel([
-          SwitchListTile(title:const Text('いのちモードの演出音'),
-            subtitle:const Text('嫌がる茶々に何度も触れると、怖い映像や音が流れます。お別れ時の演出はホームに戻ると終了します。'),
-            value:profile['nightAudio']!=false,onChanged:busy?null:(v)=>save('profile',{...profile,'nightAudio':v})),
+          SwitchListTile(title:const Text('怖い演出を許可する'),
+            subtitle:const Text('茶々が嫌がる行動が続くと、暗い映像、怖い顔や文字が表示されます。いつでも閉じられます。'),
+            value:profile['nightVisual']==true,onChanged:busy?null:(v)=>save('profile',{...profile,'nightVisual':v,'nightAudio':false})),
+          if(profile['nightVisual']==true)SwitchListTile(title:const Text('いのちモードの演出音'),
+            subtitle:const Text('不気味な効果音を再生します。'),
+            value:profile['nightAudio']==true,onChanged:busy?null:(v)=>save('profile',{...profile,'nightAudio':v})),
         ]),
         const Text(
           '睡眠は手入力です。睡眠は7時間30分なら7:30 または 7.5と入力してください。記録は端末内に保存され、アンインストールすると消えます。',
@@ -1618,8 +1660,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
       ),
       home: Builder(
         builder: (ctx) => Stack(fit:StackFit.expand,children:[
-          TickerMode(enabled:life.v['reflection']!=true,child:Offstage(
-            offstage:life.v['reflection']==true,child:Scaffold(
+          TickerMode(enabled:!showingNight,child:Offstage(
+            offstage:showingNight,child:Scaffold(
           appBar: AppBar(
             leading:lab?IconButton(tooltip:'検証終了',onPressed:widget.exitLab,icon:const Icon(Icons.close)):null,
             title: FittedBox(
@@ -1656,8 +1698,8 @@ class _Health extends State<Health> with WidgetsBindingObserver {
             ],
           ),
         ))),
-          if(life.v['reflection']==true)ReflectionScene(
-          gone:life.gone,sound:profile['nightAudio']!=false,
+          if(showingNight)ReflectionScene(
+          gone:life.gone,sound:profile['nightAudio']==true,
           close:(){
             if(busy)return;
             setState((){

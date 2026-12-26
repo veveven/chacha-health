@@ -44,9 +44,11 @@ class _ReflectionScene extends State<ReflectionScene> with SingleTickerProviderS
       animation:clock,builder:(_,child){
         final t=clock.value*20;
         if(widget.gone&&t>=16){
-          return AbsorbPointer(child:t<20?
+          return Stack(fit:StackFit.expand,children:[AbsorbPointer(child:t<20?
             const Center(child:InkWord()):
-            const EchoWall());
+            const EchoWall()),
+            SafeArea(child:Align(alignment:Alignment.topRight,child:FilledButton(onPressed:widget.close,child:const Text('演出を閉じる')))),
+          ]);
         }
         double fade(double start,double duration)=>((t-start)/duration).clamp(0.0,1.0);
         final face=reduce?0.0:fade(11.9,1.6)*(1-fade(14.6,.55));
@@ -58,7 +60,7 @@ class _ReflectionScene extends State<ReflectionScene> with SingleTickerProviderS
           Opacity(opacity:face,child:Image.asset('assets/visitor.webp',fit:BoxFit.cover)),
           if(!reduce)CustomPaint(painter:_Damage((t*9).floor(),t>11&&t<14)),
           SafeArea(child:Column(children:[
-            if(!widget.gone)Row(children:[
+            Row(children:[
               IconButton(color:Colors.white60,tooltip:sound?'音を止める':'音を流す',
                 onPressed:(){setState(()=>sound=!sound);music(sound);},
                 icon:Icon(sound?Icons.volume_up:Icons.volume_off)),

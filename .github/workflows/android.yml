@@ -2,7 +2,7 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/home-care]
+    branches: [main, feature/home-layout]
     paths: ['lib/**', 'test/**', 'android/**', 'platform/**', 'assets/**', 'store/**', 'pubspec.*', '.github/workflows/android.yml']
 permissions:
   contents: read
@@ -29,19 +29,19 @@ jobs:
         run: |
           flutter create --no-pub --platforms android --org com.veveven --project-name chacha_health "$RUNNER_TEMP/chacha_health"
           cp -r "$RUNNER_TEMP/chacha_health/android" .
-          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health RC2"/' android/app/src/main/AndroidManifest.xml
-          sed -i '/applicationId = /s/chacha_health"/chacha_health.rc102"/' android/app/build.gradle.kts
+          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health RC3"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/applicationId = /s/chacha_health"/chacha_health.rc103"/' android/app/build.gradle.kts
           sed -i '/<activity/i\        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>' android/app/src/main/AndroidManifest.xml
-          grep -F 'applicationId = "com.veveven.chacha_health.rc102"' android/app/build.gradle.kts
+          grep -F 'applicationId = "com.veveven.chacha_health.rc103"' android/app/build.gradle.kts
           python3 platform/setup.py
           python3 platform/night.py
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - if: github.ref_name == 'feature/home-care'
+      - if: github.ref_name == 'feature/home-layout'
         run: flutter test --update-goldens --dart-define=RENDER_ATELIER=true test/atelier_visual_test.dart
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'feature/home-care'
+        if: github.ref_name == 'feature/home-layout'
         with:
           name: Visual-check
           path: test/boards/*.png

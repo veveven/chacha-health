@@ -15,6 +15,7 @@ void main(){
     final data=<String,RowData>{today:{'sleep':7,'steps':8500}};
     await t.pumpWidget(Health(data,(k,v)async{}));
     await t.pump();
+    await t.ensureVisible(find.text('絵はがきを受け取る'));await t.pump();
     await t.tap(find.text('絵はがきを受け取る'));
     await t.pump();await t.pump(const Duration(milliseconds:500));
     expect(find.text('川辺のお弁当'),findsOneWidget);
@@ -22,6 +23,7 @@ void main(){
     await t.tap(find.text('閉じる'));
     await t.pump();await t.pump(const Duration(milliseconds:500));
     expect(find.text('絵はがきを受け取る'),findsNothing);
+    await t.ensureVisible(find.textContaining('茶々とふたり旅'));await t.pump();
     await t.tap(find.textContaining('茶々とふたり旅'));
     await t.pump();await t.pump(const Duration(milliseconds:500));
     expect(find.textContaining('旅の絵はがき　1 / 9'),findsOneWidget);

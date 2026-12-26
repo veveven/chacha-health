@@ -54,14 +54,22 @@ void main(){
     }
     await wait();
     await hit(find.text(simpleMode));
-    await t.enterText(find.byKey(const ValueKey('weight')),'67');
-    await t.enterText(find.byKey(const ValueKey('goal')),'55');
+    for(final e in {'weight':'67','goal':'55'}.entries){
+      await hit(find.byKey(ValueKey(e.key)));
+      await t.enterText(find.descendant(of:find.byType(AlertDialog),matching:find.byType(TextFormField)),e.value);
+      await hit(find.text('保存'));
+    }
+    await t.ensureVisible(find.byKey(const ValueKey('height')));
+    await t.enterText(find.byKey(const ValueKey('height')),'165');
+    FocusManager.instance.primaryFocus?.unfocus();await wait();
     await hit(find.text('記録を始める'));
     expect(data['profile']!['coachMode'],simpleMode);
     await hit(find.text('設定'));
     await hit(find.text('記録スタイルとプロフィールを変更'));
     await hit(find.text(coachMode));
-    for(final e in {'height':'165','years':'42'}.entries){
+    expect(find.text('165'),findsOneWidget);
+    expect(find.text('67 kg'),findsOneWidget);
+    for(final e in {'years':'42'}.entries){
       final f=find.byKey(ValueKey(e.key));
       await t.ensureVisible(f);await t.pump();
       await t.enterText(f,e.value);

@@ -2,14 +2,14 @@ name: Android preview
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/pantry]
-    paths: ['lib/**', 'test/**', 'android/**', 'platform/**', 'assets/**', 'pubspec.*', '.github/workflows/android.yml']
+    branches: [main, feature/release-rc1]
+    paths: ['lib/**', 'test/**', 'android/**', 'platform/**', 'assets/**', 'store/**', 'pubspec.*', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,27 +21,38 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.7'
+      - name: Install image and Japanese font tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick fonts-noto-cjk
       - name: Prepare Android project
         run: |
           flutter create --no-pub --platforms android --org com.veveven --project-name chacha_health "$RUNNER_TEMP/chacha_health"
           cp -r "$RUNNER_TEMP/chacha_health/android" .
-          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health 0.15.0"/' android/app/src/main/AndroidManifest.xml
-          sed -i '/applicationId = /s/chacha_health"/chacha_health.preview0150"/' android/app/build.gradle.kts
+          sed -i 's/android:label="chacha_health"/android:allowBackup="false" android:label="Chacha Health RC1"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/applicationId = /s/chacha_health"/chacha_health.rc100"/' android/app/build.gradle.kts
           sed -i '/<activity/i\        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713"/>' android/app/src/main/AndroidManifest.xml
-          grep -F 'applicationId = "com.veveven.chacha_health.preview0150"' android/app/build.gradle.kts
+          grep -F 'applicationId = "com.veveven.chacha_health.rc100"' android/app/build.gradle.kts
           python3 platform/setup.py
           python3 platform/night.py
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - if: github.ref_name == 'feature/pantry'
+      - if: github.ref_name == 'feature/release-rc1'
         run: flutter test --update-goldens --dart-define=RENDER_ATELIER=true test/atelier_visual_test.dart
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'feature/pantry'
+        if: github.ref_name == 'feature/release-rc1'
         with:
           name: Visual-check
           path: test/boards/*.png
           retention-days: 2
+      - name: Render store images
+        run: flutter test --dart-define=STORE_SHOTS=true test/store_visual_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chacha-store
+          path: store/
+          retention-days: 5
       - run: flutter build apk --dart-define=CHACHA_LAB=true --release --target-platform android-arm64
       - uses: actions/upload-artifact@v4
         with:
@@ -50,3 +61,20 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+      - name: Stage Play candidate without ads, lab or debug signature
+        run: |
+          python3 platform/play.py
+          flutter clean
+          flutter pub get
+          flutter analyze
+          flutter build appbundle --release --dart-define=CHACHA_LAB=false
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          if unzip -Z1 "$bundle" | grep -Ei '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then exit 1; fi
+          unzip -tq "$bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chacha-Play-unsigned
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 5

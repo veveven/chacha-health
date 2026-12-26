@@ -1,3 +1,4 @@
+import 'nutrition.dart';
 import 'food_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -141,6 +142,7 @@ class _KitchenState extends State<Kitchen>{
           ]),
           Text(dish.title,style:Theme.of(c).textTheme.headlineSmall),
           Text('1人分の目安　${dish.summary}'),
+          if(estimate([dish])!=null)Text(nutritionLine([dish])),
           if(dish.items.isNotEmpty)...[
             counter((fn){if(c.mounted)update(fn);}),
             for(final e in dish.items.entries)Padding(padding:const EdgeInsets.symmetric(vertical:5),
@@ -195,10 +197,12 @@ class _KitchenState extends State<Kitchen>{
         if(week.any((d)=>!d.food))const Text('提案を休止している日は集計対象外です。'),
         if(!shopping)...[
           const Text('右上で苦手な食材や魚の頻度を設定できます。料理をタップしてレシピ・お気に入り・再抽選へ。'),
+          const ExpansionTile(title:Text('栄養の目安について'),children:[Padding(padding:EdgeInsets.all(12),child:Text('間食込みの1人分の概算です。必要量や上限、実際の摂取量とは異なります。足りないときは主食やおかずを補い、食事を抜かないでください。文部科学省「日本食品標準成分表（八訂）増補2023年」等を加工。食材の代表値を使い、卵は1個50g、市販の蒸し鶏は皮なし鶏むね肉で概算。商品や調理によって変わります。'))]),
           for(final d in week)Card(child:Column(children:[
             ListTile(title:Text('${date(d.day)}${d.day==today?"　今日":""}',style:const TextStyle(fontWeight:FontWeight.bold))),
             if(!d.food)Text(d.reason??'休止中') else for(int i=0;i<4;i++)
               mealRow(d,i),
+            if(d.food)Padding(padding:const EdgeInsets.fromLTRB(12,6,12,14),child:Text("1人分・間食込みの目安\n${nutritionLine(List.generate(4,d.dish))}",style:const TextStyle(fontSize:13))),
           ])),
         ]else ...[
           ListTile(title:Text('残り ${pending.length} / ${keys.length} 品'),trailing:TextButton.icon(icon:const Icon(Icons.copy),

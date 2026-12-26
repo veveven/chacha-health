@@ -6,6 +6,7 @@ src = app / "src/main"
 activity = src / "kotlin/com/veveven/chacha_health/MainActivity.kt"
 assert activity.is_file()
 shutil.copyfile("platform/MainActivity.kt", activity)
+shutil.copyfile("platform/Documents.kt",activity.with_name("Documents.kt"))
 shutil.copyfile("platform/HabitStore.kt",activity.with_name("HabitStore.kt"))
 gradle = app / "build.gradle.kts"
 gradle.write_text(gradle.read_text().replace("minSdk = flutter.minSdkVersion", "minSdk = 26"))
@@ -37,3 +38,10 @@ xml = xml.replace("</application>",'''    <activity android:name=".StepsPrivacyA
         </activity-alias>
     </application>''')
 manifest.write_text(xml)
+
+# Replace the Flutter template launcher with the app artwork on every density.
+import subprocess
+for density,side in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+    target=src/f'res/mipmap-{density}/ic_launcher.png'
+    target.parent.mkdir(parents=True,exist_ok=True)
+    subprocess.run(['convert','store/icon.png','-resize',f'{side}x{side}',str(target)],check=True)

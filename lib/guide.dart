@@ -1,6 +1,9 @@
+import 'privacy.dart';
 import 'package:flutter/material.dart';
 import 'wellness.dart';
 
+bool unsafeGoal(num? height,int? age,num? goal)=>height!=null&&age!=null&&goal!=null&&
+  goal<(age<50?18.5:age<65?20.0:21.5)*height*height/10000;
 const simpleMode='かんたん記録';
 const coachMode='おまかせダイエット';
 String usage(Map p)=>p['coachMode']??(p['autoFood']==true||p['autoMove']==true?coachMode:simpleMode);
@@ -24,6 +27,7 @@ class _StartGuideState extends State<StartGuide>{
   late String sex=p['sex']??'未設定',activity=p['activity']??'座り仕事が中心',experience=p['experience']??'これから';
   late bool lowImpact=p['lowImpact']==true;
   late bool restricted=p['restricted']==true;
+  late String nickname=p['nickname']??'';
   bool confirmed=false;
   String? error;
 
@@ -53,6 +57,11 @@ class _StartGuideState extends State<StartGuide>{
         return;
       }
       result[key]=n;
+    }
+    result['nickname']=nickname;
+    if(unsafeGoal(result['height']??p['height'],result['years']??p['years'],result['goal'])){
+      fail('身長・年齢に対して目標体重が低すぎます。無理のない目標を設定してください。');
+      return;
     }
     if(guided){
       if(!confirmed&&!restricted){
@@ -85,6 +94,7 @@ class _StartGuideState extends State<StartGuide>{
         const SizedBox(height:18),
         Text(guided?'あなたのプロフィール':'空欄のままでも始められます',style:const TextStyle(fontWeight:FontWeight.bold)),
         const SizedBox(height:14),
+        TextFormField(initialValue:nickname,maxLength:16,decoration:const InputDecoration(labelText:'茶々からの呼び名（任意）',border:OutlineInputBorder()),onChanged:(v)=>nickname=v.trim()),
         number('weight','今日の体重','kg'),
         number('goal','目標体重','kg'),
         if(guided)...[
@@ -103,6 +113,7 @@ class _StartGuideState extends State<StartGuide>{
             onChanged:(v)=>setState(()=>confirmed=v!)),
           const Text('食事と運動は個別にオフにできます。年齢と体格によって減量向けの献立を休止する場合があります。'),
         ],
+        const Text(medicalNote,style:TextStyle(fontSize:12)),
         if(error!=null)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Text(error!,style:const TextStyle(color:Colors.red))),
         const SizedBox(height:12),
         FilledButton(onPressed:submit,child:Text(guided&&!restricted?'今日のプランを作る':'記録を始める')),
